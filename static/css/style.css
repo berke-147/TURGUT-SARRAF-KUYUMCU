@@ -2639,3 +2639,99 @@ select.panel-input {
     grid-template-columns: 1fr;
   }
 }
+
+/* ---------- Piyasa panosu: başlık etiketleri + çevirici linki ---------- */
+.board-table .th-narrow { display: none; }
+
+.board-converter-link {
+  max-width: 1180px;
+  margin: 16px auto 0;
+  padding: 0 20px;
+  text-align: center;
+}
+
+.board-converter-link a {
+  color: var(--gold-light);
+}
+
+/* ---------- Piyasa panosu: MOBİL kompakt görünüm ----------
+   Telefonda tablo yatay kaydırma OLMADAN ekrana tam sığar: yalnızca
+   Altın Adı / Alış / Satış / Değ.(%) sütunları kalır, YÖN, FARK ve SAAT
+   gizlenir (YÖN bilgisi zaten % sütununun yeşil/kırmızı renginde var).
+   Satırlar kompakt; tüm kalemler tek ekranda okunabilir. */
+@media (max-width: 720px) {
+  .board-section { padding: 18px 0 24px; }
+  .price-board { padding: 0 8px; }
+  .board-title { font-size: 1.9rem; }
+  .board-meta { font-size: .72rem; margin: 6px 0 12px; }
+  .board-quickstats { font-size: .78rem; gap: 6px 16px; }
+  .board-fs-btn { display: none; }
+
+  .board-table-wrap { overflow-x: visible; border-radius: 6px; }
+  .board-table { min-width: 0; table-layout: fixed; }
+
+  .board-table .col-dir,
+  .board-table .col-fark,
+  .board-table .col-time { display: none; }
+
+  .board-table .th-wide { display: none; }
+  .board-table .th-narrow { display: inline; }
+
+  .board-table .col-name { width: 37%; }
+  .board-table .col-buy  { width: 23%; }
+  .board-table .col-sell { width: 25%; }
+  .board-table .col-pct  { width: 15%; }
+
+  .board-table th {
+    font-size: .58rem;
+    letter-spacing: .2px;
+    padding: 8px 4px;
+    white-space: nowrap;
+  }
+  .board-table th:first-child { padding-left: 8px; }
+
+  .board-table td {
+    font-size: .8rem;
+    padding: 9px 4px;
+    font-variant-numeric: tabular-nums;
+  }
+  .board-table td:first-child { padding-left: 8px; }
+
+  .board-table .col-buy,
+  .board-table .col-sell,
+  .board-table .col-pct { text-align: right; }
+  .board-table td.col-pct { padding-right: 8px; }
+  .board-table th.col-pct { padding-right: 8px; }
+
+  .board-name {
+    white-space: normal;
+    text-transform: uppercase;
+    font-size: .74rem;
+    line-height: 1.2;
+    font-weight: 600;
+  }
+
+  /* Alış sade ve soluk, satış belirgin - referans tasarımdaki gibi. */
+  .board-table .col-buy .pill {
+    background: none;
+    color: #bdbdbd;
+    font-weight: 500;
+    padding: 0;
+    font-size: .8rem;
+  }
+  .board-table .col-sell .pill {
+    font-size: .82rem;
+    padding: 3px 6px;
+    border-radius: 4px;
+  }
+  .board-pct { font-size: .68rem !important; }
+}
+
+/* Çok dar telefonlar (iPhone SE vb.) */
+@media (max-width: 360px) {
+  .board-table td,
+  .board-table .col-buy .pill { font-size: .72rem; }
+  .board-table .col-sell .pill { font-size: .74rem; padding: 2px 4px; }
+  .board-name { font-size: .66rem; }
+  .board-pct { font-size: .6rem !important; }
+}

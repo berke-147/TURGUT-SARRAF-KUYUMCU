@@ -36,13 +36,13 @@
                 <table class="board-table">
                     <thead>
                         <tr>
-                            <th>ÜRÜN</th>
-                            <th>YÖN</th>
-                            <th>ALIŞ</th>
-                            <th>SATIŞ</th>
-                            <th>FARK</th>
-                            <th>%</th>
-                            <th>SAAT</th>
+                            <th class="col-name"><span class="th-wide">ÜRÜN</span><span class="th-narrow">ALTIN ADI</span></th>
+                            <th class="col-dir">YÖN</th>
+                            <th class="col-buy"><span class="th-wide">ALIŞ</span><span class="th-narrow">ALIŞ FİYATI</span></th>
+                            <th class="col-sell"><span class="th-wide">SATIŞ</span><span class="th-narrow">SATIŞ FİYATI</span></th>
+                            <th class="col-fark">FARK</th>
+                            <th class="col-pct"><span class="th-wide">%</span><span class="th-narrow">DEĞ.</span></th>
+                            <th class="col-time">SAAT</th>
                         </tr>
                     </thead>
                     <tbody>
@@ -51,12 +51,12 @@
                             data-detay-url="{% url 'market_detail' veri.code %}"
                             title="{{ veri.name }} grafiğini ve detayını aç">
                             <td class="board-name">{{ veri.name }}</td>
-                            <td class="board-dir" data-bf="dir">–</td>
-                            <td><span class="pill" data-bf="buy">{{ veri.final_buy_price|floatformat:0 }}</span></td>
-                            <td><span class="pill" data-bf="price">{{ veri.final_sell_price|floatformat:0 }}</span></td>
-                            <td class="board-fark" data-bf="fark">-</td>
-                            <td class="board-pct" data-bf="change">-</td>
-                            <td class="board-time" data-bf="time">--:--:--</td>
+                            <td class="board-dir col-dir" data-bf="dir">–</td>
+                            <td class="col-buy"><span class="pill" data-bf="buy">{{ veri.final_buy_price|floatformat:0 }}</span></td>
+                            <td class="col-sell"><span class="pill" data-bf="price">{{ veri.final_sell_price|floatformat:0 }}</span></td>
+                            <td class="board-fark col-fark" data-bf="fark">-</td>
+                            <td class="board-pct col-pct" data-bf="change">-</td>
+                            <td class="board-time col-time" data-bf="time">--:--:--</td>
                         </tr>
                         {% empty %}
                         <tr><td colspan="7">Henüz veri girilmedi. <code>python manage.py update_rates</code> komutunu çalıştır ya da panelden kalem ekle.</td></tr>
@@ -67,7 +67,7 @@
 
         </div>
 
-        <p style="margin-top: 16px;">
+        <p class="board-converter-link">
             <a href="{% url 'converter' %}">Altın Çeviricisine git &rarr;</a>
         </p>
     </section>
