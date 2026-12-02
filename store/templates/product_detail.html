@@ -1,9 +1,10 @@
 {% extends 'base.html' %}
+{% load fiyat l10n %}
 
 {% block title %}{{ urun.name }} | Turgut Sarraf{% endblock %}
-{% block meta_description %}{{ urun.name }} - {% if urun.product_type == 'sabit' %}{{ urun.fixed_price }} TL{% else %}{{ urun.get_purity_display }}, {{ urun.weight_gram }} gram{% endif %}. Turgut Sarraf'ta güncel fiyatla.{% endblock %}
+{% block meta_description %}{{ urun.name }} - {% if urun.product_type == 'sabit' %}{{ urun.fixed_price|tl }} TL{% else %}{{ urun.get_purity_display }}, {{ urun.weight_gram }} gram{% endif %}. Turgut Sarraf'ta güncel fiyatla.{% endblock %}
 {% block og_title %}{{ urun.name }} | Turgut Sarraf{% endblock %}
-{% block og_description %}{{ urun.hesapla_fiyat }} TL - Turgut Sarraf Kuyumculuk{% endblock %}
+{% block og_description %}{{ urun.hesapla_fiyat|tl }} TL - Turgut Sarraf Kuyumculuk{% endblock %}
 {% block og_type %}product{% endblock %}
 {% block og_image %}
 {% if urun.kapak_gorseli %}
@@ -66,12 +67,13 @@
                     {% endif %}
 
                     <div class="detail-price-box">
-                        <p class="price">{{ urun.hesapla_fiyat }} TL</p>
+                        <p class="price">{{ urun.hesapla_fiyat|tl }} TL</p>
                         {% if urun.product_type == 'sabit' %}
                         <p class="product-meta">Bu ürünün fiyatı sabittir, altın kurundan etkilenmez.</p>
                         {% else %}
                         <p class="product-meta">Fiyat, güncel altın kuruna göre anlık hesaplanır.</p>
                         {% endif %}
+                        <p class="product-meta">Fiyatlar bilgilendirme amaçlıdır; kesin fiyat mağazada, işlem anındaki kura göre belirlenir.</p>
                     </div>
 
                     <div class="trust-row">
@@ -127,7 +129,7 @@
             "@type": "Offer",
             "url": "{{ site_domain }}{{ request.path }}",
             "priceCurrency": "TRY",
-            "price": "{{ urun.hesapla_fiyat }}",
+            "price": "{{ urun.hesapla_fiyat|unlocalize }}",
             "availability": "https://schema.org/InStock"
         }
     }

@@ -1,0 +1,84 @@
+{% extends 'yasal/_yasal_base.html' %}
+
+{% block title %}KVKK Aydınlatma Metni | Turgut Sarraf{% endblock %}
+{% block meta_description %}Turgut Sarraf Kuyumculuk kişisel verilerin korunması ve işlenmesine ilişkin aydınlatma metni (6698 sayılı KVKK).{% endblock %}
+{% block yasal_baslik %}KVKK Aydınlatma Metni{% endblock %}
+{% block yasal_h1 %}Kişisel Verilerin Korunması Aydınlatma Metni{% endblock %}
+
+{% block yasal_icerik %}
+<p>
+    Bu metin, 6698 sayılı Kişisel Verilerin Korunması Kanunu'nun ("KVKK") 10. maddesi uyarınca,
+    internet sitemizi kullanırken ve bizimle iletişime geçtiğinizde kişisel verilerinizin nasıl
+    işlendiği hakkında sizi bilgilendirmek için hazırlanmıştır.
+</p>
+
+<h2>1. Veri Sorumlusu</h2>
+{% include 'yasal/_veri_sorumlusu.html' %}
+
+<h2>2. İşlenen Kişisel Veriler</h2>
+<ul>
+    <li><strong>İletişim formu:</strong> Ad soyad, telefon numarası, e-posta adresi ve mesajınızın içeriği.</li>
+    <li><strong>WhatsApp ile iletişim:</strong> Sitedeki WhatsApp butonuna tıkladığınızda, hangi sayfadan tıklandığı ve hangi ürünle ilgili olduğu istatistik amacıyla kaydedilir; bu kayıt kimliğinizi içermez. WhatsApp üzerinden yazdığınız mesajlar WhatsApp'ın kendi koşullarına tabidir.</li>
+    <li><strong>Teknik veriler:</strong> Sitenin çalışması için barındırma sunucusunun tuttuğu erişim kayıtları (IP adresi, tarayıcı bilgisi, ziyaret zamanı).</li>
+    <li><strong>Çerez verileri:</strong> Yalnızca onay vermeniz halinde, Google Analytics aracılığıyla sayfa ziyaret istatistikleri. Ayrıntılar için <a href="{% url 'cerez' %}">Çerez Politikası</a>'na bakınız.</li>
+</ul>
+
+<h2>3. İşleme Amaçları</h2>
+<ul>
+    <li>Talep, soru ve önerilerinize yanıt vermek, sizinle iletişime geçmek,</li>
+    <li>Ürün ve fiyat bilgisi talebinizi karşılamak,</li>
+    <li>İnternet sitesinin güvenliğini sağlamak ve teknik sorunları gidermek,</li>
+    <li>Onay vermeniz halinde site kullanımını ölçerek hizmetlerimizi iyileştirmek,</li>
+    <li>Yasal yükümlülüklerimizi yerine getirmek.</li>
+</ul>
+
+<h2>4. Hukuki Sebepler ve Toplama Yöntemi</h2>
+<p>
+    Kişisel verileriniz, internet sitemizdeki formlar, butonlar ve çerezler aracılığıyla elektronik
+    ortamda toplanır. Verileriniz KVKK'nın 5. maddesinin 2. fıkrasında yer alan
+    "bir sözleşmenin kurulması veya ifasıyla doğrudan ilgili olması" (c),
+    "veri sorumlusunun hukuki yükümlülüğünü yerine getirebilmesi" (ç) ve
+    "ilgili kişinin temel hak ve özgürlüklerine zarar vermemek kaydıyla, veri sorumlusunun meşru
+    menfaatleri için zorunlu olması" (f) hukuki sebeplerine dayanılarak işlenir. Analitik çerezler ise
+    yalnızca açık rızanıza dayanılarak kullanılır.
+</p>
+
+<h2>5. Kişisel Verilerin Aktarılması</h2>
+<p>
+    Kişisel verileriniz; internet sitesinin barındırıldığı hizmet sağlayıcıya (teknik altyapı amacıyla),
+    talep edilmesi halinde yetkili kamu kurum ve kuruluşlarına ve onay vermeniz halinde Google
+    Analytics hizmeti kapsamında Google LLC'ye aktarılabilir. Google Analytics kullanımı, verilerin
+    yurt dışındaki sunuculara aktarılmasını içerebilir; bu aktarım KVKK'nın 9. maddesi kapsamında
+    yalnızca açık rızanıza dayanılarak yapılır. Verileriniz bunun dışında üçüncü kişilerle paylaşılmaz
+    ve satılmaz.
+</p>
+
+<h2>6. Saklama Süresi</h2>
+<p>
+    İletişim formu üzerinden gönderdiğiniz mesajlar, talebinizin sonuçlandırılması için gereken süre ve
+    ilgili mevzuatın öngördüğü süreler boyunca saklanır; bu sürelerin sonunda silinir veya anonim hale
+    getirilir.
+</p>
+
+<h2>7. Haklarınız</h2>
+<p>KVKK'nın 11. maddesi uyarınca, veri sorumlusuna başvurarak:</p>
+<ul>
+    <li>Kişisel verilerinizin işlenip işlenmediğini öğrenme,</li>
+    <li>İşlenmişse buna ilişkin bilgi talep etme,</li>
+    <li>İşlenme amacını ve amacına uygun kullanılıp kullanılmadığını öğrenme,</li>
+    <li>Yurt içinde veya yurt dışında aktarıldığı üçüncü kişileri bilme,</li>
+    <li>Eksik veya yanlış işlenmişse düzeltilmesini isteme,</li>
+    <li>KVKK'nın 7. maddesindeki şartlar çerçevesinde silinmesini veya yok edilmesini isteme,</li>
+    <li>Düzeltme, silme ve yok etme işlemlerinin verilerin aktarıldığı üçüncü kişilere bildirilmesini isteme,</li>
+    <li>Münhasıran otomatik sistemlerle analiz edilmesi sonucu aleyhinize bir sonucun ortaya çıkmasına itiraz etme,</li>
+    <li>Kanuna aykırı işlenmesi sebebiyle zarara uğramanız halinde zararın giderilmesini talep etme</li>
+</ul>
+<p>haklarına sahipsiniz.</p>
+
+<h2>8. Başvuru</h2>
+<p>
+    Haklarınıza ilişkin taleplerinizi, kimliğinizi tespit edici bilgilerle birlikte yazılı olarak
+    yukarıdaki adrese iletebilir{% if kvkk_iletisim_eposta %} veya {{ kvkk_iletisim_eposta }} adresine e-posta ile gönderebilir{% endif %}siniz.
+    Başvurunuz, talebin niteliğine göre en geç otuz gün içinde ücretsiz olarak sonuçlandırılır.
+</p>
+{% endblock %}

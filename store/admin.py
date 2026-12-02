@@ -102,7 +102,7 @@ class ProductAdmin(admin.ModelAdmin):
 # 4. İLETİŞİM MESAJLARI
 @admin.register(ContactMessage)
 class ContactMessageAdmin(admin.ModelAdmin):
-    list_display = ('name', 'phone', 'email', 'is_read', 'created_at')
+    list_display = ('name', 'phone', 'email', 'kvkk_onayi', 'is_read', 'created_at')
     list_filter = ('is_read',)
     search_fields = ('name', 'phone', 'email', 'message')
     list_editable = ('is_read',)

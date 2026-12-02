@@ -148,3 +148,62 @@ class BayatVeriTests(TestCase):
         self.has.save()
         html = self.client.get(reverse("home")).content.decode()
         self.assertRegex(html, r"data-stale-warning[^>]*hidden")
+
+
+class FiyatBicimiTests(TestCase):
+    def test_tl_filtresi(self):
+        from .templatetags.fiyat import tl
+        self.assertEqual(tl(D("112798.58")), "112.798,58")
+        self.assertEqual(tl(D("6075.2500")), "6.075,25")
+        self.assertEqual(tl(D("6075.6"), 0), "6.076")
+        self.assertEqual(tl(D("78.1200")), "78,12")
+        self.assertEqual(tl(None), "-")
+
+    def test_sayfalarda_turkce_fiyat_ve_google_fiyati_noktali(self):
+        from .models import Product
+        FinancialData.objects.create(code="HAS", name="Has Altın", buy_price=D("6050.1"),
+                                     sell_price=D("6075.25"), previous_sell_price=D("6000"))
+        urun = Product.objects.create(name="Test Bilezik", weight_gram=D("20"), purity=22,
+                                      labor_cost=D("1500"))
+        ana = self.client.get(reverse("home")).content.decode()
+        self.assertIn("6.075,25 TL", ana)
+        self.assertNotIn("6075,2500", ana)
+        detay = self.client.get(reverse("product_detail", args=[urun.slug])).content.decode()
+        self.assertIn("112.798,58 TL", detay)
+        self.assertIn('"price": "112798.58"', detay)
+        self.assertIn("bilgilendirme amaçlıdır", detay)
+
+
+class YasalSayfaTests(TestCase):
+    def test_yasal_sayfalar_acilir_ve_footerda_link_var(self):
+        for ad in ("kvkk", "gizlilik", "cerez"):
+            yanit = self.client.get(reverse(ad))
+            self.assertEqual(yanit.status_code, 200, ad)
+        ana = self.client.get(reverse("home")).content.decode()
+        for ad in ("kvkk", "gizlilik", "cerez"):
+            self.assertIn(reverse(ad), ana)
+
+    def test_iletisim_formu_kvkk_onayi_zorunlu(self):
+        from .models import ContactMessage
+        veri = {"name": "Ali", "phone": "05550000000", "email": "", "message": "Merhaba"}
+        yanit = self.client.post(reverse("contact"), veri)
+        self.assertEqual(yanit.status_code, 200)
+        self.assertContains(yanit, "KVKK Aydınlatma Metni&#x27;ni onaylamalısınız")
+        self.assertEqual(ContactMessage.objects.count(), 0)
+
+        yanit = self.client.post(reverse("contact"), {**veri, "kvkk_onayi": "on"})
+        self.assertEqual(yanit.status_code, 302)
+        self.assertTrue(ContactMessage.objects.get().kvkk_onayi)
+
+    def test_analytics_onaysiz_yuklenmez(self):
+        from django.test import override_settings
+        with override_settings(GA4_MEASUREMENT_ID="G-TEST123"):
+            html = self.client.get(reverse("home")).content.decode()
+        # gtag scripti sayfaya doğrudan konmaz, sadece onay sonrası JS ile eklenir
+        self.assertNotIn('<script async src="https://www.googletagmanager.com', html)
+        self.assertIn('id="cerez-banner"', html)
+        self.assertIn("turgutGaYukle", html)
+
+    def test_analytics_yoksa_banner_yok(self):
+        html = self.client.get(reverse("home")).content.decode()
+        self.assertNotIn('id="cerez-banner"', html)

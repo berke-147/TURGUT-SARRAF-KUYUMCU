@@ -1,0 +1,47 @@
+{% extends 'yasal/_yasal_base.html' %}
+
+{% block title %}Çerez Politikası | Turgut Sarraf{% endblock %}
+{% block meta_description %}Turgut Sarraf Kuyumculuk internet sitesinde kullanılan çerezler ve çerez tercihleriniz.{% endblock %}
+{% block yasal_baslik %}Çerez Politikası{% endblock %}
+{% block yasal_h1 %}Çerez Politikası{% endblock %}
+
+{% block yasal_icerik %}
+<p>
+    Çerezler, ziyaret ettiğiniz internet sitesinin tarayıcınıza kaydettiği küçük metin dosyalarıdır.
+    Sitemizde aşağıdaki çerezler kullanılır.
+</p>
+
+<h2>Zorunlu Çerezler</h2>
+<p>Sitenin güvenli çalışması için gereklidir, onayınıza bağlı değildir ve kapatılamaz.</p>
+<table class="hours-table yasal-tablo">
+    <tr><th>Çerez</th><th>Amaç</th><th>Süre</th></tr>
+    <tr><td>csrftoken</td><td>Formların sahte isteklere karşı korunması</td><td>1 yıl</td></tr>
+    <tr><td>sessionid</td><td>Yönetim paneline giriş yapan yetkililerin oturumu</td><td>2 hafta</td></tr>
+</table>
+<p>
+    Ayrıca çerez tercihinizi hatırlamak için tarayıcınızın yerel depolama alanına
+    (<code>cerezOnayi</code>) küçük bir kayıt yazılır.
+</p>
+
+{% if ga4_measurement_id %}
+<h2>Analitik Çerezler (Onayınıza Bağlı)</h2>
+<p>
+    Yalnızca "Kabul Et" seçeneğini işaretlemeniz halinde Google Analytics çerezleri yüklenir. Bu
+    çerezler hangi sayfaların ziyaret edildiğini ölçmemize yardımcı olur.
+</p>
+<table class="hours-table yasal-tablo">
+    <tr><th>Çerez</th><th>Sağlayıcı</th><th>Süre</th></tr>
+    <tr><td>_ga, _ga_*</td><td>Google LLC</td><td>2 yıla kadar</td></tr>
+</table>
+{% else %}
+<p>Sitemizde şu anda analitik veya reklam çerezi kullanılmamaktadır.</p>
+{% endif %}
+
+<h2>Tercihinizi Değiştirme</h2>
+<p>
+    Çerez tercihinizi istediğiniz zaman
+    {% if ga4_measurement_id %}<a href="#" data-cerez-tercih>buradan</a> ya da {% endif %}
+    tarayıcınızın ayarlarından değiştirebilirsiniz. Zorunlu çerezleri engellemeniz halinde sitenin
+    bazı bölümleri (ör. iletişim formu) çalışmayabilir.
+</p>
+{% endblock %}

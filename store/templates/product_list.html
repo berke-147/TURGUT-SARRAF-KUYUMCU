@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load fiyat %}
 
 {% block title %}Kuyum Ürünleri | Turgut Sarraf{% endblock %}
 {% block meta_description %}Turgut Sarraf'ın altın ve özel tasarım kuyum ürünleri; ayar, gramaj, taş türü ve fiyata göre filtrele, güncel altın kuruna göre anlık fiyatlanan ürünleri incele.{% endblock %}
@@ -115,7 +116,7 @@
                                     {% if urun.stone_type != 'tassiz' %}<span class="badge">{{ urun.get_stone_type_display }}</span>{% endif %}
                                 </div>
                                 {% endif %}
-                                <p class="product-price">{{ urun.hesapla_fiyat }} TL</p>
+                                <p class="product-price">{{ urun.hesapla_fiyat|tl }} TL</p>
                                 {% if urun.sku %}<span class="sku-tag">SKU: {{ urun.sku }}</span>{% endif %}
                             </div>
                         </a>

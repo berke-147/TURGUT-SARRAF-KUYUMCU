@@ -160,6 +160,12 @@ BUSINESS_LONGITUDE = config('BUSINESS_LONGITUDE', default='30.594972')
 # uluslararası format, boşluksuz/artısız (ör. 905333633220).
 WHATSAPP_NUMBER = config('WHATSAPP_NUMBER', default='905333633220')
 
+# KVKK / Gizlilik / Çerez sayfaları için. Metinler değiştirildiğinde tarih
+# güncellenmeli. E-posta boş bırakılırsa KVKK başvurusu için yalnızca adres
+# ve telefon gösterilir.
+YASAL_METIN_TARIHI = config('YASAL_METIN_TARIHI', default='02.12.2026')
+KVKK_ILETISIM_EPOSTA = config('KVKK_ILETISIM_EPOSTA', default='')
+
 # ------------------------------------------------------------------
 # CANLI ORTAM (PRODUCTION) GÜVENLİK AYARLARI
 # DEBUG=False olduğunda (yani .env'de DEBUG=False yazdığında) devreye girer.

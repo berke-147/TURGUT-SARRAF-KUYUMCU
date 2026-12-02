@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load fiyat %}
 {% load static %}
 
 {% block title %}Canlı Altın ve Gümüş Fiyatları | Turgut Sarraf{% endblock %}
@@ -16,8 +17,8 @@
                     <span class="fs-kapat">✕ Çık</span>
                 </button>
                 <div class="board-quickstats">
-                    <span data-quick="HAS">HAS: <strong data-bf="qbuy">{% if has_veri %}{{ has_veri.buy_price|floatformat:2 }}{% else %}-{% endif %}</strong> / <strong data-bf="qsell">{% if has_veri %}{{ has_veri.sell_price|floatformat:2 }}{% else %}-{% endif %}</strong></span>
-                    <span data-quick="ONSUSD">ONS/$: <strong data-bf="qbuy">{% if ons_usd_veri %}{{ ons_usd_veri.final_buy_price|floatformat:2 }}{% else %}-{% endif %}</strong> / <strong data-bf="qsell">{% if ons_usd_veri %}{{ ons_usd_veri.final_sell_price|floatformat:2 }}{% else %}-{% endif %}</strong></span>
+                    <span data-quick="HAS">HAS: <strong data-bf="qbuy">{% if has_veri %}{{ has_veri.buy_price|tl }}{% else %}-{% endif %}</strong> / <strong data-bf="qsell">{% if has_veri %}{{ has_veri.sell_price|tl }}{% else %}-{% endif %}</strong></span>
+                    <span data-quick="ONSUSD">ONS/$: <strong data-bf="qbuy">{% if ons_usd_veri %}{{ ons_usd_veri.final_buy_price|tl }}{% else %}-{% endif %}</strong> / <strong data-bf="qsell">{% if ons_usd_veri %}{{ ons_usd_veri.final_sell_price|tl }}{% else %}-{% endif %}</strong></span>
                 </div>
             </div>
 
@@ -54,8 +55,8 @@
                             title="{{ veri.name }} grafiğini ve detayını aç">
                             <td class="board-name">{{ veri.name }}</td>
                             <td class="board-dir col-dir" data-bf="dir">–</td>
-                            <td class="col-buy"><span class="pill" data-bf="buy">{{ veri.final_buy_price|floatformat:0 }}</span></td>
-                            <td class="col-sell"><span class="pill" data-bf="price">{{ veri.final_sell_price|floatformat:0 }}</span></td>
+                            <td class="col-buy"><span class="pill" data-bf="buy">{{ veri.final_buy_price|tl:0 }}</span></td>
+                            <td class="col-sell"><span class="pill" data-bf="price">{{ veri.final_sell_price|tl:0 }}</span></td>
                             <td class="board-fark col-fark" data-bf="fark">-</td>
                             <td class="board-pct col-pct" data-bf="change">-</td>
                             <td class="board-time col-time" data-bf="time">--:--:--</td>

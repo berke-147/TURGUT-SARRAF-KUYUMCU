@@ -411,6 +411,8 @@ class ContactMessage(models.Model):
     phone = models.CharField(max_length=20, blank=True, verbose_name="Telefon")
     email = models.EmailField(blank=True, verbose_name="E-posta")
     message = models.TextField(verbose_name="Mesaj")
+    # Gönderen, formdaki "KVKK Aydınlatma Metni'ni okudum" kutusunu işaretledi mi?
+    kvkk_onayi = models.BooleanField(default=False, verbose_name="KVKK metnini onayladı")
     is_read = models.BooleanField(default=False, verbose_name="Okundu mu?")
     created_at = models.DateTimeField(auto_now_add=True, verbose_name="Tarih")
 

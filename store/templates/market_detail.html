@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load fiyat %}
 {% load static %}
 
 {% block title %}{{ kalem.name }} Canlı Fiyat ve Grafik | Turgut Sarraf{% endblock %}
@@ -26,15 +27,15 @@
             <div class="detail-stats">
                 <div class="detail-stat">
                     <span class="detail-stat-label">ALIŞ</span>
-                    <span class="detail-stat-value" id="detail-buy">{{ kalem.final_buy_price|floatformat:2 }}</span>
+                    <span class="detail-stat-value" id="detail-buy">{{ kalem.final_buy_price|tl }}</span>
                 </div>
                 <div class="detail-stat">
                     <span class="detail-stat-label">SATIŞ</span>
-                    <span class="detail-stat-value" id="detail-sell">{{ kalem.final_sell_price|floatformat:2 }}</span>
+                    <span class="detail-stat-value" id="detail-sell">{{ kalem.final_sell_price|tl }}</span>
                 </div>
                 <div class="detail-stat">
                     <span class="detail-stat-label">FARK</span>
-                    <span class="detail-stat-value detail-stat-small" id="detail-fark">{% if kalem.change_amount > 0 %}+{% endif %}{{ kalem.change_amount|floatformat:0 }}</span>
+                    <span class="detail-stat-value detail-stat-small" id="detail-fark">{% if kalem.change_amount > 0 %}+{% endif %}{{ kalem.change_amount|tl:0 }}</span>
                 </div>
                 <div class="detail-stat">
                     <span class="detail-stat-label">DEĞİŞİM %</span>
