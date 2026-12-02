@@ -11,7 +11,7 @@
             </div>
 
             <p class="empty-note" style="margin-bottom: 16px;">
-                dovizgrafik.com/altin'den çekilebilecek (veya has altın üzerinden hesaplanabilecek)
+                canlidoviz.com Kapalı Çarşı tablosundan çekilebilecek (veya has altın üzerinden hesaplanabilecek)
                 TÜM kalemler aşağıda listelenir. İşaretlediğin kalemler kaydettiğin anda sisteme
                 eklenir; birkaç saniye içinde robot o kalemi otomatik çekmeye başlar. İşaretini
                 kaldırdığın bir kalem ise takipten çıkarılır (sitede bir daha görünmez, kaydı silinir).
@@ -35,7 +35,7 @@
                         <tr>
                             <td><input type="checkbox" name="kodlar" value="{{ k.code }}" {% if k.secili %}checked{% endif %}></td>
                             <td>{{ k.name }} <span class="empty-note">({{ k.code }})</span></td>
-                            <td>{% if k.kaynak == 'dovizgrafik' %}Canlı (dovizgrafik.com){% else %}Hesaplanan (Has altından){% endif %}</td>
+                            <td>{% if k.kaynak == 'canli' %}Canlı (canlidoviz.com){% elif k.kaynak == 'hesap' %}Hesaplanan (Has altından){% else %}Yeni kaynakta yok, otomatik güncellenmez{% endif %}</td>
                         </tr>
                         {% endfor %}
                     </tbody>

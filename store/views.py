@@ -18,6 +18,64 @@ HOME_HIGHLIGHTS = ['HAS', 'GRAM22', 'CEYREK', 'CUMHURIYET']
 # çeviricide karışıklık olmasın diye ayrı tutulur.
 QUICKSTAT_ORDER = ['HAS', 'ONSUSD']
 
+# Kaynak sitenin (canlidoviz.com) yazdığı son güncelleme saati bundan daha
+# eskiyse fiyatlar "güncel değil" sayılır ve ziyaretçiye uyarı gösterilir.
+BAYAT_ESIGI = timezone.timedelta(minutes=10)
+
+
+def piyasa_kapali_mi(simdi=None):
+    """Cumartesi/Pazar Kapalı Çarşı fiilen kapalıdır, fiyatlar hareket etmez."""
+    yerel = timezone.localtime(simdi or timezone.now())
+    return yerel.weekday() >= 5  # 5=Cumartesi, 6=Pazar
+
+
+def veri_bayat_mi(kayit, simdi=None):
+    """
+    Kalemin fiyatı canlı kaynaktan son BAYAT_ESIGI içinde okunmadıysa True.
+    Hafta sonu piyasa kapalı olduğu için fiyatların durması normaldir, o
+    zaman uyarı verilmez (sayfada zaten "piyasa kapalı" notu var).
+    """
+    if kayit is None:
+        return False
+    simdi = simdi or timezone.now()
+    if piyasa_kapali_mi(simdi):
+        return False
+    kaynak = getattr(kayit, 'source_updated_at', None)
+    if kaynak is None:
+        return True
+    return (simdi - kaynak) > BAYAT_ESIGI
+
+
+def kur_durumu():
+    """
+    Kur gösteren sayfalara (ana sayfa, piyasa, detay, çevirici) eklenen ortak
+    bağlam: has altının kaynak saati ve verinin bayat olup olmadığı.
+    """
+    has = FinancialData.objects.filter(code='HAS').first()
+    return {
+        'veri_bayat': veri_bayat_mi(has),
+        'kaynak_saati': has.source_updated_at if has else None,
+    }
+
+
+def _api_kalemi(veri):
+    """rates_api'nin her kalem için döndürdüğü sözlük."""
+    return {
+        'code': veri.code,
+        'name': veri.name,
+        'raw_buy_price': str(veri.buy_price),
+        'raw_sell_price': str(veri.sell_price),
+        'buy_price': str(veri.final_buy_price),
+        'sell_price': str(veri.sell_price),
+        'final_sell_price': str(veri.final_sell_price),
+        'change_percent': str(veri.change_percent),
+        'change_amount': str(veri.change_amount),
+        'updated_at': veri.updated_at.isoformat(),
+        # Kaynağın kendi saati (canlı veri ne zaman okundu) ve bayat mı?
+        'source_updated_at': veri.source_updated_at.isoformat() if veri.source_updated_at else None,
+        'stale': veri_bayat_mi(veri),
+    }
+
 
 def get_ordered_rates(codes):
     """Verilen kod listesi sırasına göre FinancialData kayıtlarını döndürür."""
@@ -75,6 +133,7 @@ def home_page(request):
         'vitrin_urunleri': vitrin_urunleri,
         'haberler': haberler,
         'blog_yazilari': blog_yazilari,
+        **kur_durumu(),
     }
 
     # 2. Bu verileri HTML dosyasına gönderiyoruz
@@ -89,14 +148,14 @@ def market_page(request):
     # Cumartesi/Pazar günleri Kapalı Çarşı fiilen kapalıdır, bu yüzden fiyatlar
     # hafta sonu boyunca değişmez (bu normaldir, hata değildir). Ziyaretçiye
     # bunu açıkça belirtmek için bir uyarı gösteriyoruz.
-    yerel_saat = timezone.localtime(timezone.now())
-    piyasa_kapali = yerel_saat.weekday() >= 5  # 5=Cumartesi, 6=Pazar
+    piyasa_kapali = piyasa_kapali_mi()
 
     context = {
         'kalemler': kalemler,
         'has_veri': hizli_ozet.get('HAS'),
         'ons_usd_veri': hizli_ozet.get('ONSUSD'),
         'piyasa_kapali': piyasa_kapali,
+        **kur_durumu(),
     }
     return render(request, 'market.html', context)
 
@@ -111,6 +170,7 @@ def market_detail(request, code):
 
     context = {
         'kalem': kalem,
+        **kur_durumu(),
     }
     return render(request, 'market_detail.html', context)
 
@@ -324,6 +384,7 @@ def converter_page(request):
 
     context = {
         'kalemler': kalemler,
+        **kur_durumu(),
     }
     return render(request, 'converter.html', context)
 
@@ -333,37 +394,12 @@ def rates_api(request):
     Piyasa Durumu kartlarını sayfa yenilenmeden güncellemek için kullanılan
     hafif JSON uç noktası. static/js/rates.js ve board.js tarafından periyodik olarak çağrılır.
     """
-    data = [
-        {
-            'code': veri.code,
-            'name': veri.name,
-            'raw_buy_price': str(veri.buy_price),
-            'raw_sell_price': str(veri.sell_price),
-            'buy_price': str(veri.final_buy_price),
-            'sell_price': str(veri.sell_price),
-            'final_sell_price': str(veri.final_sell_price),
-            'change_percent': str(veri.change_percent),
-            'change_amount': str(veri.change_amount),
-            'updated_at': veri.updated_at.isoformat(),
-        }
-        for veri in get_visible_rates()
-    ]
+    data = [_api_kalemi(veri) for veri in get_visible_rates()]
     # ONSUSD, get_visible_rates() dışında tutuluyor (TL değil) ama Piyasa
     # Durumu başlığındaki hızlı özeti canlı tutabilmek için ayrıca ekleniyor.
     for veri in get_ordered_rates(QUICKSTAT_ORDER):
         if veri.code == 'ONSUSD':
-            data.append({
-                'code': veri.code,
-                'name': veri.name,
-                'raw_buy_price': str(veri.buy_price),
-                'raw_sell_price': str(veri.sell_price),
-                'buy_price': str(veri.final_buy_price),
-                'sell_price': str(veri.sell_price),
-                'final_sell_price': str(veri.final_sell_price),
-                'change_percent': str(veri.change_percent),
-                'change_amount': str(veri.change_amount),
-                'updated_at': veri.updated_at.isoformat(),
-            })
+            data.append(_api_kalemi(veri))
     data.append(try_unit())
     return JsonResponse(data, safe=False)
 

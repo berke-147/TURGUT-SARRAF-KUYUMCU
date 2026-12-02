@@ -36,7 +36,7 @@
                         <th>Sitedeki Alış</th>
                         <th>Sitedeki Satış</th>
                         <th>Görünür mü?</th>
-                        <th>Son Güncelleme</th>
+                        <th>Kaynaktaki Saat</th>
                         <th></th>
                     </tr>
                 </thead>
@@ -52,7 +52,7 @@
                         <td>{{ kalem.final_buy_price }}</td>
                         <td>{{ kalem.final_sell_price }}</td>
                         <td>{% if kalem.is_visible %}Evet{% else %}Hayır{% endif %}</td>
-                        <td>{{ kalem.updated_at|date:"d.m.Y H:i:s" }}</td>
+                        <td>{% if kalem.source_updated_at %}{{ kalem.source_updated_at|date:"d.m.Y H:i:s" }}{% else %}<span class="empty-note">canlı veri yok</span>{% endif %}</td>
                         <td class="row-actions">
                             <a href="{% url 'panel_finance_edit' kalem.code %}">Düzenle</a>
                             <a href="{% url 'panel_finance_delete' kalem.code %}">Sil</a>

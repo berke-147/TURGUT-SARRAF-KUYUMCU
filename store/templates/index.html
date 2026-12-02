@@ -76,6 +76,8 @@
             </div>
             <p style="margin: -10px 0 20px;"><a href="{% url 'market' %}">Tüm altın kalemlerini gör &rarr;</a></p>
 
+            {% include '_stale_warning.html' %}
+
             <div id="rate-grid" data-rates-url="{% url 'rates_api' %}">
 
                 <div class="rate-grid">

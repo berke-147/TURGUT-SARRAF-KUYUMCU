@@ -21,6 +21,8 @@
 
             <h1 class="board-title detail-title">{{ kalem.name }}</h1>
 
+            {% include '_stale_warning.html' with uyari_sinifi='board-notice' %}
+
             <div class="detail-stats">
                 <div class="detail-stat">
                     <span class="detail-stat-label">ALIŞ</span>

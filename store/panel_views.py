@@ -219,7 +219,7 @@ def finance_delete(request, code):
 @panel_required
 def finance_source_picker(request):
     """
-    dovizgrafik.com/altin'den (ya da has altın üzerinden hesaplanarak) çekilebilecek
+    canlidoviz.com Kapalı Çarşı tablosundan (ya da has altın üzerinden hesaplanarak) çekilebilecek
     TÜM kalemleri listeler. Admin işaretlediği kalemler kaydedildiği anda
     FinancialData satırı olarak oluşturulur; bir sonraki otomatik güncelleme
     turunda (birkaç saniye içinde) robot o kalemi çekmeye başlar. İşareti

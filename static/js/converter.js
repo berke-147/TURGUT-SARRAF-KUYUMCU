@@ -51,6 +51,7 @@
       fetch(ratesUrl, { cache: 'no-store' })
         .then(function (res) { return res.json(); })
         .then(function (items) {
+          if (window.turgutBayatVeriKontrol) window.turgutBayatVeriKontrol(items);
           rates = {};
           items.forEach(function (item) {
             rates[item.code] = item;

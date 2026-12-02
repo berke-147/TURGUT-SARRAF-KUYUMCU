@@ -28,6 +28,8 @@
             </div>
             {% endif %}
 
+            {% include '_stale_warning.html' with uyari_sinifi='board-notice' %}
+
             <div class="board-meta">
                 {% now "d F Y l" %} | Son Güncelleme: <span id="board-updated">--:--:--</span> | Son Değişim: <span id="board-changed">--:--:--</span>
             </div>

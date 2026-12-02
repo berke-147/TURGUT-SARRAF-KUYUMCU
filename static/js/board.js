@@ -81,8 +81,9 @@
             var newPriceText = formatInt(item.final_sell_price);
             if (priceEl && priceEl.textContent !== newPriceText) {
               anyChanged = true;
-              if (timeEl) timeEl.textContent = nowStr;
             }
+            // SAAT sütunu: kaynağın bu kalem için yayınladığı son saat.
+            if (timeEl) timeEl.textContent = window.turgutKaynakSaati(item);
             if (priceEl) priceEl.textContent = newPriceText;
             if (buyEl) buyEl.textContent = formatInt(item.buy_price);
 
@@ -103,7 +104,11 @@
             }
           });
 
-          if (updatedEl) updatedEl.textContent = nowStr;
+          // "Son Güncelleme" = kaynağın (canlidoviz) saati, tarayıcının değil.
+          var durum = window.turgutBayatVeriKontrol(items);
+          if (updatedEl) {
+            updatedEl.textContent = window.turgutSaatYaz(durum.zaman);
+          }
           if (anyChanged && changedEl) changedEl.textContent = nowStr;
         })
         .catch(function (err) {

@@ -1,0 +1,11 @@
+{% comment %}
+"Fiyatlar güncel değil" uyarısı. Sayfa ilk açıldığında sunucu durumu
+(veri_bayat) belirler; sonra rates.js -> turgutBayatVeriKontrol her canlı
+yenilemede uyarıyı gösterir/gizler. Kullanım:
+  {% include '_stale_warning.html' with uyari_sinifi='board-notice' %}
+{% endcomment %}
+<div class="{{ uyari_sinifi|default:'alert alert-error' }}" data-stale-warning role="status" {% if not veri_bayat %}hidden{% endif %}>
+    Fiyatlar şu anda canlı kaynaktan güncellenemiyor. Gösterilen fiyatlar
+    <strong data-stale-time>{% if kaynak_saati %}{{ kaynak_saati|date:"d.m.Y H:i" }}{% else %}bilinmeyen bir zamana{% endif %}</strong>
+    itibarıyladır; güncel fiyat için lütfen mağazamızı arayın.
+</div>

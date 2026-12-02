@@ -19,6 +19,8 @@
     <section class="section">
         <div class="container" style="max-width: 640px;">
 
+            {% include '_stale_warning.html' %}
+
             <div class="converter-box" id="converter" data-rates-url="{% url 'rates_api' %}">
                 <div class="converter-row">
                     <input type="number" id="conv-amount" class="converter-input" value="1" min="0" step="any">

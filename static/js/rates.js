@@ -9,6 +9,48 @@
 (function () {
   var REFRESH_MS = 3000; // 3 saniyede bir güncelle
 
+  /*
+   * Ortak yardımcı (board.js, market-detail.js, converter.js de kullanır):
+   * API'den gelen kalemlerde HAS'ın "stale" (bayat) bayrağına bakıp
+   * sayfadaki [data-stale-warning] uyarısını gösterir/gizler. Kaynağın
+   * kendi saatini (source_updated_at) Date olarak döndürür (yoksa null).
+   */
+  function kaynakSaatiniBul(items) {
+    var has = null;
+    for (var i = 0; i < items.length; i++) {
+      if (items[i].code === 'HAS') { has = items[i]; break; }
+    }
+    var bayat = has ? !!has.stale : false;
+    var zaman = has && has.source_updated_at ? new Date(has.source_updated_at) : null;
+    return { bayat: bayat, zaman: zaman };
+  }
+
+  // Saatler her zaman Türkiye saatiyle gösterilir (ziyaretçi yurt dışında olsa bile).
+  window.turgutSaatYaz = function (tarih) {
+    if (!tarih) return '--:--:--';
+    return tarih.toLocaleTimeString('tr-TR', { timeZone: 'Europe/Istanbul' });
+  };
+
+  window.turgutKaynakSaati = function (item) {
+    if (!item || !item.source_updated_at) return '--:--:--';
+    return window.turgutSaatYaz(new Date(item.source_updated_at));
+  };
+
+  window.turgutBayatVeriKontrol = function (items) {
+    var durum = kaynakSaatiniBul(items || []);
+    document.querySelectorAll('[data-stale-warning]').forEach(function (el) {
+      el.hidden = !durum.bayat;
+      var saatEl = el.querySelector('[data-stale-time]');
+      if (saatEl && durum.zaman) {
+        saatEl.textContent = durum.zaman.toLocaleString('tr-TR', {
+          day: '2-digit', month: '2-digit', year: 'numeric',
+          hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Istanbul',
+        });
+      }
+    });
+    return durum;
+  };
+
   document.addEventListener('DOMContentLoaded', function () {
     var grid = document.getElementById('rate-grid');
     if (!grid) return;
@@ -58,9 +100,11 @@
             }
           });
 
+          // "Son güncelleme" = kaynağın fiyatı yayınladığı saat (tarayıcının
+          // saati değil) - veri donarsa bu saat de donar, uyarı da çıkar.
+          var durum = window.turgutBayatVeriKontrol(items);
           if (note) {
-            var now = new Date();
-            note.textContent = 'Son güncelleme: ' + now.toLocaleTimeString('tr-TR');
+            note.textContent = 'Son güncelleme: ' + window.turgutSaatYaz(durum.zaman);
           }
         })
         .catch(function (err) {
