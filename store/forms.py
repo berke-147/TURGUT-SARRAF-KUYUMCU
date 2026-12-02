@@ -1,4 +1,5 @@
 from django import forms
+from django.core import signing
 from django.contrib.auth.forms import AuthenticationForm
 
 from .models import (
@@ -111,6 +112,41 @@ class ContactMessageForm(forms.ModelForm):
     Site içindeki İletişim & Mağaza sayfasındaki genel iletişim formu.
     KVKK onay kutusu zorunludur; işaretlenmeden mesaj kaydedilmez.
     """
+    # --- Spam koruması (ziyaretçi görmez) ---
+    # Bal küpü: gerçek kullanıcı bu alanı görmez, botlar doldurur.
+    website = forms.CharField(required=False, widget=forms.TextInput(attrs={
+        'autocomplete': 'off', 'tabindex': '-1',
+    }))
+    # Formun ne zaman açıldığı (imzalı). Çok hızlı gönderilen form bottur.
+    form_zamani = forms.CharField(required=False, widget=forms.HiddenInput)
+
+    MIN_DOLDURMA_SURESI = 3        # saniye
+    MAX_FORM_OMRU = 24 * 60 * 60   # saniye
+
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        if not self.is_bound:
+            self.fields['form_zamani'].initial = signing.TimestampSigner(salt='iletisim').sign('form')
+
+    def bot_mu(self):
+        """
+        Bal küpü doluysa ya da form 3 saniyeden kısa sürede / imzasız
+        gönderildiyse True. Botlara hata gösterilmez, mesaj sessizce atılır.
+        """
+        if self.data.get('website'):
+            return True
+        imza = self.data.get('form_zamani', '')
+        signer = signing.TimestampSigner(salt='iletisim')
+        try:
+            signer.unsign(imza, max_age=self.MAX_FORM_OMRU)
+        except signing.BadSignature:
+            return True
+        try:
+            signer.unsign(imza, max_age=self.MIN_DOLDURMA_SURESI)
+            return True  # hâlâ 3 sn'den genç: çok hızlı dolduruldu
+        except signing.SignatureExpired:
+            return False
+
     kvkk_onayi = forms.BooleanField(
         required=True,
         label="KVKK Aydınlatma Metni'ni okudum, kişisel verilerimin talebime yanıt verilmesi amacıyla işlenmesini kabul ediyorum.",

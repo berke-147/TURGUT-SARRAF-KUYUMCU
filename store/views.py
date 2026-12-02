@@ -1,11 +1,16 @@
+import logging
 import urllib.parse
 
 from django.conf import settings
+from django.core.cache import cache
+from django.core.mail import send_mail
+from django.core.paginator import Paginator
 from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 
 from .forms import ContactMessageForm
+from .guvenlik import istemci_ip, sayac, sayac_artir
 from .models import FinancialData, Product, News, Category, WhatsAppClick, Blog, RateSnapshot
 
 # Ana sayfadaki kısaltılmış "öne çıkanlar" bandı — tam liste /piyasa-durumu/ sayfasında.
@@ -75,6 +80,18 @@ def _api_kalemi(veri):
         'source_updated_at': veri.source_updated_at.isoformat() if veri.source_updated_at else None,
         'stale': veri_bayat_mi(veri),
     }
+
+
+def sayfala(request, nesneler, sayfa_basina):
+    """
+    Listeyi ?sayfa=N parametresine göre böler. Geçersiz/aşırı sayfa numarası
+    hata vermez, ilk/son sayfaya düşer. Diğer GET parametreleri (filtreler)
+    sayfa linklerinde korunur.
+    """
+    sayfa = Paginator(nesneler, sayfa_basina).get_page(request.GET.get('sayfa'))
+    diger = request.GET.copy()
+    diger.pop('sayfa', None)
+    return sayfa, diger.urlencode()
 
 
 def get_ordered_rates(codes):
@@ -284,8 +301,13 @@ def product_list(request):
         except ValueError:
             pass
 
+    toplam_urun = len(urunler)
+    urunler, sayfa_sorgusu = sayfala(request, urunler, 24)
+
     context = {
         'urunler': urunler,
+        'toplam_urun': toplam_urun,
+        'sayfa_sorgusu': sayfa_sorgusu,
         'kategoriler': Category.objects.all(),
         'ayar_secenekleri': Product.AYAR_SECENEKLERI,
         'tas_secenekleri': Product.TAS_TURU_SECENEKLERI,
@@ -312,7 +334,8 @@ def product_detail(request, slug):
 
 def blog_list(request):
     yazilar = Blog.objects.filter(is_published=True).order_by('display_order', '-created_at')
-    return render(request, 'blog_list.html', {'yazilar': yazilar})
+    yazilar, sayfa_sorgusu = sayfala(request, yazilar, 12)
+    return render(request, 'blog_list.html', {'yazilar': yazilar, 'sayfa_sorgusu': sayfa_sorgusu})
 
 
 def blog_detail(request, slug):
@@ -321,13 +344,49 @@ def blog_detail(request, slug):
     return render(request, 'blog_detail.html', {'yazi': yazi, 'diger_yazilar': diger_yazilar})
 
 
+logger = logging.getLogger(__name__)
+
+# İletişim formu: aynı IP'den saatte en fazla bu kadar mesaj.
+ILETISIM_SAATLIK_SINIR = 5
+
+
+def _iletisim_bildirimi_gonder(mesaj):
+    """Ayarlıysa dükkan sahibine yeni mesaj e-postası atar; hata siteyi bozmaz."""
+    alici = getattr(settings, 'ILETISIM_BILDIRIM_EPOSTA', '')
+    if not alici or not getattr(settings, 'EMAIL_HOST', ''):
+        return
+    govde = (
+        f"Siteden yeni mesaj var.\n\n"
+        f"Ad Soyad: {mesaj.name}\n"
+        f"Telefon: {mesaj.phone or '-'}\n"
+        f"E-posta: {mesaj.email or '-'}\n\n"
+        f"{mesaj.message}\n\n"
+        f"Panelden görüntüle: {getattr(settings, 'SITE_DOMAIN', '')}/panel/mesajlar/"
+    )
+    try:
+        send_mail(f"Yeni iletişim mesajı: {mesaj.name}", govde, None, [alici])
+    except Exception:
+        logger.exception("İletişim bildirimi e-postası gönderilemedi")
+
+
 def contact_page(request):
     """İletişim & Mağaza sayfası: adres/harita/çalışma saatleri + iletişim formu."""
     if request.method == 'POST':
         form = ContactMessageForm(request.POST)
-        if form.is_valid():
-            form.save()
-            return redirect(f"{request.path}?gonderildi=1")
+        tamam_adresi = f"{request.path}?gonderildi=1"
+        if form.bot_mu():
+            # Bota "gönderildi" gösterilir ama hiçbir şey kaydedilmez.
+            logger.info("İletişim formunda spam engellendi (%s)", istemci_ip(request))
+            return redirect(tamam_adresi)
+        sinir_anahtari = f"iletisim:{istemci_ip(request)}"
+        if sayac(sinir_anahtari) >= ILETISIM_SAATLIK_SINIR:
+            form.add_error(None, "Kısa sürede çok fazla mesaj gönderildi. Lütfen daha sonra tekrar deneyin "
+                                 "ya da bizi telefonla arayın.")
+        elif form.is_valid():
+            mesaj = form.save()
+            sayac_artir(sinir_anahtari, 60 * 60)
+            _iletisim_bildirimi_gonder(mesaj)
+            return redirect(tamam_adresi)
     else:
         form = ContactMessageForm()
 
@@ -370,6 +429,13 @@ def whatsapp_redirect(request):
     return HttpResponseRedirect(wa_url)
 
 
+def news_list(request):
+    """Tüm yayındaki piyasa haberleri/notları, en yeni önce, sayfalı."""
+    haberler = News.objects.filter(is_published=True).exclude(slug='').order_by('-created_at')
+    haberler, sayfa_sorgusu = sayfala(request, haberler, 12)
+    return render(request, 'news_list.html', {'haberler': haberler, 'sayfa_sorgusu': sayfa_sorgusu})
+
+
 def news_detail(request, slug):
     haber = get_object_or_404(News, slug=slug, is_published=True)
 
@@ -394,6 +460,12 @@ def rates_api(request):
     Piyasa Durumu kartlarını sayfa yenilenmeden güncellemek için kullanılan
     hafif JSON uç noktası. static/js/rates.js ve board.js tarafından periyodik olarak çağrılır.
     """
+    # Kısa önbellek: aynı anda siteye bakan tüm ziyaretçiler 2 saniye boyunca
+    # aynı yanıtı paylaşır, veritabanı her istekte sorgulanmaz.
+    onbellekte = cache.get('rates_api')
+    if onbellekte is not None:
+        return JsonResponse(onbellekte, safe=False)
+
     data = [_api_kalemi(veri) for veri in get_visible_rates()]
     # ONSUSD, get_visible_rates() dışında tutuluyor (TL değil) ama Piyasa
     # Durumu başlığındaki hızlı özeti canlı tutabilmek için ayrıca ekleniyor.
@@ -401,6 +473,7 @@ def rates_api(request):
         if veri.code == 'ONSUSD':
             data.append(_api_kalemi(veri))
     data.append(try_unit())
+    cache.set('rates_api', data, 2)
     return JsonResponse(data, safe=False)
 
 
@@ -415,6 +488,8 @@ def robots_txt(request):
         "Allow: /",
         "Disallow: /panel/",
         "Disallow: /yonetim-9f3k2/",
+        "Disallow: /api/",
+        "Disallow: /whatsapp/",
         "",
         f"Sitemap: {site_domain}/sitemap.xml",
     ]

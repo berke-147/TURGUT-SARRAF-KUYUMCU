@@ -7,7 +7,20 @@
  * komutunun sunucu tarafında düzenli aralıklarla çalışması gerekir.
  */
 (function () {
-  var REFRESH_MS = 3000; // 3 saniyede bir güncelle
+  var REFRESH_MS = 10000; // ana sayfa kartları 10 saniyede bir güncellenir
+
+  /*
+   * Sunucu yükünü azaltmak için: sekme arka plandayken (görünmüyorken)
+   * istek atılmaz; sekmeye geri dönülünce hemen bir kez tazelenir.
+   * board.js, market-detail.js ve converter.js de bunu kullanır.
+   */
+  window.turgutPeriyodikCalistir = function (fn, ms) {
+    fn();
+    setInterval(function () { if (!document.hidden) fn(); }, ms);
+    document.addEventListener('visibilitychange', function () {
+      if (!document.hidden) fn();
+    });
+  };
 
   /*
    * Ortak yardımcı (board.js, market-detail.js, converter.js de kullanır):
@@ -112,7 +125,6 @@
         });
     }
 
-    refreshRates();
-    setInterval(refreshRates, REFRESH_MS);
+    window.turgutPeriyodikCalistir(refreshRates, REFRESH_MS);
   });
 })();

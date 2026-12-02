@@ -116,8 +116,8 @@
         });
     }
 
-    refreshBoard();
-    setInterval(refreshBoard, REFRESH_MS);
+    // Pano dükkan ekranında da açık durur, 3 sn'de bir; arka planda durur.
+    window.turgutPeriyodikCalistir(refreshBoard, REFRESH_MS);
 
     // --- Satıra tıklayınca o kalemin detay/grafik sayfası açılır ---
     grid.querySelectorAll('.board-row[data-detay-url]').forEach(function (row) {

@@ -74,7 +74,7 @@
       calculate();
     });
 
-    loadRates();
-    setInterval(loadRates, 15000); // kurları 15 saniyede bir tazele
+    // Kurları 15 saniyede bir tazele (sekme arka plandayken durur).
+    window.turgutPeriyodikCalistir(loadRates, 15000);
   });
 })();

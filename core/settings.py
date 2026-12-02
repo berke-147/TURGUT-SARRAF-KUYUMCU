@@ -111,6 +111,56 @@ STORAGES = {
     },
 }
 
+# ÖNBELLEK: dosya tabanlı. Kur API yanıtı (2 sn) ve kötüye kullanım
+# sayaçları (panel giriş denemesi, iletişim formu) burada tutulur. Dosya
+# tabanlı olduğu için sunucudaki tüm Python süreçleri aynı veriyi görür.
+CACHES = {
+    'default': {
+        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+        'LOCATION': BASE_DIR / 'cache',
+        'TIMEOUT': 300,
+    }
+}
+
+# HATA KAYDI: uyarı ve hatalar logs/django.log dosyasına (ve konsola) yazılır.
+# Canlıda bir şey bozulursa önce bu dosyaya bakılır.
+LOG_DIR = BASE_DIR / 'logs'
+LOG_DIR.mkdir(exist_ok=True)
+LOGGING = {
+    'version': 1,
+    'disable_existing_loggers': False,
+    'formatters': {
+        'basit': {'format': '%(asctime)s %(levelname)s %(name)s: %(message)s'},
+    },
+    'handlers': {
+        'konsol': {'class': 'logging.StreamHandler', 'formatter': 'basit'},
+        'dosya': {
+            'class': 'logging.handlers.RotatingFileHandler',
+            'filename': LOG_DIR / 'django.log',
+            'maxBytes': 2 * 1024 * 1024,
+            'backupCount': 3,
+            'encoding': 'utf-8',
+            'formatter': 'basit',
+            'level': 'WARNING',
+        },
+    },
+    'root': {'handlers': ['konsol', 'dosya'], 'level': 'INFO'},
+    'loggers': {
+        'django': {'handlers': ['konsol', 'dosya'], 'level': 'INFO', 'propagate': False},
+    },
+}
+
+# E-POSTA (opsiyonel): İletişim formundan mesaj gelince dükkan sahibine
+# bildirim gitmesi için. EMAIL_HOST veya ILETISIM_BILDIRIM_EPOSTA boşsa
+# e-posta gönderilmez, mesajlar yine panelde görünür.
+EMAIL_HOST = config('EMAIL_HOST', default='')
+EMAIL_PORT = config('EMAIL_PORT', default=587, cast=int)
+EMAIL_HOST_USER = config('EMAIL_HOST_USER', default='')
+EMAIL_HOST_PASSWORD = config('EMAIL_HOST_PASSWORD', default='')
+EMAIL_USE_TLS = config('EMAIL_USE_TLS', default=True, cast=bool)
+DEFAULT_FROM_EMAIL = config('DEFAULT_FROM_EMAIL', default=EMAIL_HOST_USER or 'webmaster@localhost')
+ILETISIM_BILDIRIM_EPOSTA = config('ILETISIM_BILDIRIM_EPOSTA', default='')
+
 # Kuyumcu ürün resimleri için
 MEDIA_URL = '/media/'
 MEDIA_ROOT = BASE_DIR / 'media'

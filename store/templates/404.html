@@ -1,0 +1,19 @@
+{% extends 'base.html' %}
+
+{% block title %}Sayfa Bulunamadı | Turgut Sarraf{% endblock %}
+{% block meta_description %}Aradığınız sayfa bulunamadı.{% endblock %}
+
+{% block content %}
+    <section class="section">
+        <div class="container hata-sayfasi">
+            <span class="eyebrow">404</span>
+            <h1>Aradığınız sayfa bulunamadı</h1>
+            <p>Sayfa taşınmış, kaldırılmış ya da adres yanlış yazılmış olabilir.</p>
+            <div class="hata-linkler">
+                <a class="btn" href="{% url 'home' %}">Ana Sayfa</a>
+                <a class="btn btn-secondary" href="{% url 'market' %}">Canlı Fiyatlar</a>
+                <a class="btn btn-secondary" href="{% url 'product_list' %}">Ürünler</a>
+            </div>
+        </div>
+    </section>
+{% endblock %}

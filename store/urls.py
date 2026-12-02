@@ -8,6 +8,7 @@ urlpatterns = [
     path('piyasa-durumu/<str:code>/', views.market_detail, name='market_detail'),
     path('urunler/', views.product_list, name='product_list'),
     path('urunler/<slug:slug>/', views.product_detail, name='product_detail'),
+    path('haberler/', views.news_list, name='news_list'),
     path('haberler/<slug:slug>/', views.news_detail, name='news_detail'),
     path('blog/', views.blog_list, name='blog_list'),
     path('blog/<slug:slug>/', views.blog_detail, name='blog_detail'),
