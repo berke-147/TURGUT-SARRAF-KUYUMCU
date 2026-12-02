@@ -65,6 +65,12 @@ class FinancialData(models.Model):
 
     updated_at = models.DateTimeField(auto_now=True, verbose_name="Son Güncelleme")
 
+    # Kaynak sitenin (canlidoviz.com) bu kalem için yazdığı "son güncelleme"
+    # saati. updated_at robotun kaydı her yazdığında değişir; bu alan ise
+    # SADECE fiyat canlı kaynaktan okunduğunda değişir. Sitedeki "fiyatlar
+    # güncel değil" uyarısı buna bakar (bkz. views.py -> veri_bayat_mi).
+    source_updated_at = models.DateTimeField(null=True, blank=True, verbose_name="Kaynak Güncelleme Saati")
+
     class Meta:
         verbose_name = "Finansal Veri (Otomatik)"
         verbose_name_plural = "Finansal Veriler"

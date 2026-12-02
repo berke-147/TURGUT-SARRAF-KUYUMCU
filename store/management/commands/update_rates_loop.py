@@ -66,7 +66,7 @@ class Command(BaseCommand):
         )
         self.stdout.write(
             self.style.WARNING(
-                "Not: dovizgrafik.com, gold-api.com ve exchangerate-api.com resmi API "
+                "Not: canlidoviz.com, gold-api.com ve exchangerate-api.com resmi API "
                 "değil / key gerektirmeyen ücretsiz kaynaklardır. 3 saniyede bir tam "
                 "sayfa çekmek IP'nin geçici olarak engellenmesine yol açabilir. Art "
                 "arda hata alınırsa bekleme süresi otomatik uzatılır (backoff), site "

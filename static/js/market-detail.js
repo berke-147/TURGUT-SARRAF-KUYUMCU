@@ -62,7 +62,8 @@
             farkEl.textContent = (fark > 0 ? '+' : '') + formatNum(fark, 0);
             yonUygula(farkEl, fark);
           }
-          if (updatedEl) updatedEl.textContent = new Date().toLocaleTimeString('tr-TR');
+          window.turgutBayatVeriKontrol(items);
+          if (updatedEl) updatedEl.textContent = window.turgutKaynakSaati(item);
         })
         .catch(function (err) { console.error('Canlı veri alınamadı:', err); });
     }

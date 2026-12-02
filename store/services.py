@@ -7,10 +7,17 @@ komutları bu modüldeki update_all_rates() fonksiyonunu kullanır.
 
 VERİ KAYNAKLARI (öncelik sırasıyla):
 
-1. dovizgrafik.com/altin (ÖNCELİKLİ, Kapalı Çarşı'nın önerdiği kapalıçarşı
+1. canlidoviz.com/altin-fiyatlari/kapali-carsi (ÖNCELİKLİ, Kapalı Çarşı
    fiyatları). Bu RESMİ BİR API DEĞİL — genel/ücretsiz görüntülenen sayfa
-   üzerinden okunuyor (scrape). Sayfa yapısı değişirse veya erişilemezse
-   otomatik olarak aşağıdaki yedek yönteme düşer, site ASLA çökmez.
+   üzerinden okunuyor (scrape). Bu sayfanın sunucudan gelen HTML'i canlı
+   fiyatı ve her satırın "son güncelleme" saatini içeriyor (Aralık 2026'da
+   kontrol edildi). Sayfa yapısı değişirse veya erişilemezse otomatik olarak
+   aşağıdaki yedek yönteme düşer, site ASLA çökmez; ama kaynak saati
+   güncellenmediği için sitede "fiyatlar güncel değil" uyarısı çıkar.
+
+   NOT: Eskiden dovizgrafik.com/altin kullanılıyordu. O sayfanın HTML'i
+   BAYAT bir tablo içeriyor (canlı fiyatlar sonradan JavaScript/socket ile
+   geliyor), bu yüzden sitede günlerce eski fiyat görünüyordu.
 
 2. Yedek (fallback) - API key gerektirmeyen ücretsiz kaynaklar:
    - https://api.gold-api.com/price/XAU              -> 1 ons altının USD fiyatı
@@ -134,7 +141,7 @@ def _gecmisi_kaydet(code, buy_price, sell_price):
 
 METAL_API_URL = "https://api.gold-api.com/price/{symbol}"
 FX_API_URL = "https://api.exchangerate-api.com/v4/latest/USD"
-SOURCE_URL = "https://dovizgrafik.com/altin"
+SOURCE_URL = "https://canlidoviz.com/altin-fiyatlari/kapali-carsi"
 
 GRAM_PER_OUNCE = decimal.Decimal("31.1034768")
 
@@ -173,84 +180,92 @@ COIN_GOLD_ITEMS = {
 
 # Sadece kaynak siteden canlı çekilebilen, fallback formülü OLMAYAN kalemler.
 # Kaynağa erişilemezse bu turda GÜNCELLENMEZ, son bilinen fiyat sitede
-# kalmaya devam eder.
+# kalmaya devam eder. ("5'li Ata" canlidoviz kapalı çarşı tablosunda yok,
+# bu yüzden seçili olsa bile artık güncellenmez.)
 EXTRA_SOURCE_ONLY_ITEMS = {
+    "GRAMKC": "Gram Altın (Kapalı Çarşı)",
     "ESKICEYREK": "Eski Çeyrek Altın",
+    "ESKIYARIM": "Eski Yarım Altın",
+    "ESKITAM": "Eski Tam Altın",
+    "ESKIATA": "Eski Ata Altın",
+    "ESKIGREMSE": "Eski Gremse Altın",
     "ATA5": "5'li Ata",
 }
 
 # Panelde "Kaynak Kalemleri Seç" ekranında admin'e sunulan TÜM seçenekler.
-# kaynak='dovizgrafik' -> dovizgrafik.com/altin sayfasından CANLI çekilir.
-# kaynak='hesap'       -> Has altının (HAS) üzerinden ORANLA hesaplanır,
-#                         kaynak sitede doğrudan ayrı bir satırı yoktur.
+# kaynak='canli' -> canlidoviz.com kapalı çarşı tablosundan CANLI çekilir.
+# kaynak='hesap' -> Has altının (HAS) üzerinden ORANLA hesaplanır,
+#                   kaynak sitede doğrudan ayrı bir satırı yoktur.
+# kaynak='yok'   -> Yeni kaynakta karşılığı yok, otomatik güncellenmez.
 # HAS listenin dışında tutulur çünkü zorunludur (bkz. CORE_CODES) - panelde
 # seçim dışı, her zaman otomatik takip edilir.
 AVAILABLE_SOURCE_ITEMS = [
-    ("GRAM22", "22 Ayar Altın", "dovizgrafik"),
-    ("GRAM14", "14 Ayar Altın", "dovizgrafik"),
+    ("GRAMKC", "Gram Altın (Kapalı Çarşı)", "canli"),
+    ("GRAM22", "22 Ayar Altın", "canli"),
+    ("GRAM14", "14 Ayar Altın", "canli"),
     ("GRAM8", "8 Ayar Gram Altın", "hesap"),
-    ("CEYREK", "Çeyrek Altın", "dovizgrafik"),
-    ("ESKICEYREK", "Eski Çeyrek Altın", "dovizgrafik"),
-    ("YARIM", "Yarım Altın", "dovizgrafik"),
-    ("TAM", "Tam Altın", "dovizgrafik"),
-    ("ATA", "Ata Altın (Ata Lira)", "dovizgrafik"),
-    ("ATA5", "5'li Ata", "dovizgrafik"),
-    ("CUMHURIYET", "Cumhuriyet Altını", "dovizgrafik"),
-    ("GREMSE", "Gremse Altın", "dovizgrafik"),
+    ("CEYREK", "Çeyrek Altın", "canli"),
+    ("ESKICEYREK", "Eski Çeyrek Altın", "canli"),
+    ("YARIM", "Yarım Altın", "canli"),
+    ("ESKIYARIM", "Eski Yarım Altın", "canli"),
+    ("TAM", "Tam Altın", "canli"),
+    ("ESKITAM", "Eski Tam Altın", "canli"),
+    ("ATA", "Ata Altın (Ata Lira)", "canli"),
+    ("ESKIATA", "Eski Ata Altın", "canli"),
+    ("ATA5", "5'li Ata", "yok"),
+    ("CUMHURIYET", "Cumhuriyet Altını", "canli"),
+    ("GREMSE", "Gremse Altın", "canli"),
+    ("ESKIGREMSE", "Eski Gremse Altın", "canli"),
     ("ONS", "Ons Altın (TL)", "hesap"),
-    ("ONSUSD", "Ons Altın (USD)", "dovizgrafik"),
-    ("GUMUS", "Gram Gümüş", "dovizgrafik"),
+    ("ONSUSD", "Ons Altın (USD)", "canli"),
+    ("GUMUS", "Gram Gümüş", "canli"),
 ]
 
 # HAS (Gram Altın), diğer tüm hesaplamaların temeli olduğu için panelde
 # seçim dışıdır - her zaman otomatik takip edilir/oluşturulur.
 CORE_CODES = {"HAS"}
 
-# dovizgrafik.com/altin tablosundaki satır başlıklarını bizim kodlarımıza
-# eşler. Sırayla denenir, İLK eşleşen anahtar kazanır - bu yüzden "Eski"
-# gibi daha ÖZEL etiketler kendi temel karşılığından (ör. "Çeyrek Altın
-# Eski" -> "Çeyrek Altın") önce gelmelidir, yoksa "Çeyrek Altın" anahtarı
-# "Çeyrek Altın Eski" satırına da (yanlışlıkla) eşleşir çünkü o metin
-# içinde geçer.
-#
-# ÖZEL DURUM: kaynak sitede "Ata" ve "Cumhuriyet" TEK bir satırda
-# ("Ata Cumhuriyet") birlikte veriliyor - bu satır önce ATA_CUM adlı geçici
-# bir anahtara toplanır, fetch_source_prices() sonunda hem ATA hem
-# CUMHURIYET koduna aynı fiyat kopyalanır (bkz. fonksiyonun sonu).
-#
-# NOT: Kaynak sitede "HAS Altın" adında ayrı, doğrudan bir satır var - bizim
-# HAS (24 ayar has altın) kodumuzun temeli budur.
-SOURCE_LABEL_MAP = [
-    ("HAS Altın", "HAS"),
-    ("22 Ayar Altın", "GRAM22"),
-    ("14 Ayar Altın", "GRAM14"),
-    ("Çeyrek Altın Eski", "ESKICEYREK"),
-    ("Çeyrek Altın", "CEYREK"),
-    ("Yarım Altın", "YARIM"),
-    ("Tam Altın", "TAM"),
-    ("5'li Ata", "ATA5"),
-    ("Ata Cumhuriyet", "ATA_CUM"),
-    ("Gremse", "GREMSE"),
-    ("ONS $", "ONSUSD"),
-    ("Gümüş/TL", "GUMUS"),
-]
+# canlidoviz.com kapalı çarşı tablosundaki satırlar <tr data-code="..."> ile
+# işaretli. Bu sözlük onların kodunu bizim kodlarımıza eşler.
+# Not: Ata ve Cumhuriyet altını aynı fiyatla işlem görür; kaynakta tek bir
+# "Ata Altın" satırı var, ikisine de aynı fiyat yazılır.
+SOURCE_CODE_MAP = {
+    "XHGLD": ["HAS"],
+    "GAU": ["GRAMKC"],
+    "22": ["GRAM22"],
+    "14": ["GRAM14"],
+    "C": ["CEYREK"],
+    "CE": ["ESKICEYREK"],
+    "Y": ["YARIM"],
+    "YE": ["ESKIYARIM"],
+    "T": ["TAM"],
+    "TE": ["ESKITAM"],
+    "ATA": ["ATA", "CUMHURIYET"],
+    "ATAE": ["ESKIATA"],
+    "GR": ["GREMSE"],
+    "GRE": ["ESKIGREMSE"],
+    "GAG": ["GUMUS"],
+}
 
-_ROW_RE = re.compile(r"<tr[^>]*>(.*?)</tr>", re.IGNORECASE | re.DOTALL)
-_CELL_RE = re.compile(r"<td[^>]*>(.*?)</td>", re.IGNORECASE | re.DOTALL)
-_TAG_RE = re.compile(r"<[^>]+>")
-_NUM_RE = re.compile(r"[\d.,]+")
+_ROW_RE = re.compile(r'<tr\b[^>]*\bdata-code="([^"]+)"[^>]*>(.*?)</tr>', re.IGNORECASE | re.DOTALL)
+_ANY_ROW_RE = re.compile(r"<tr\b[^>]*>(.*?)</tr>", re.IGNORECASE | re.DOTALL)
+_FIELD_RE_TEMPLATE = r'<span[^>]*\bdt="{}"[^>]*>\s*([^<]*?)\s*</span>'
+_TIME_RE = re.compile(r"^(\d{1,2}):(\d{2})(?::(\d{2}))?$")
 
 
-def _strip_tags(html_fragment):
-    text = _TAG_RE.sub(" ", html_fragment)
-    return re.sub(r"\s+", " ", text).strip()
+def _alan(row_html, alan_adi):
+    """Satırdaki <span dt="alan_adi">DEĞER</span> metnini döndürür (yoksa None)."""
+    m = re.search(_FIELD_RE_TEMPLATE.format(re.escape(alan_adi)), row_html, re.IGNORECASE)
+    return m.group(1).strip() if m else None
 
 
 def _parse_price_text(text):
-    """'6.216,27' -> Decimal('6216.27') ; '6216.27' -> Decimal('6216.27')"""
+    """'6.216,27' -> Decimal('6216.27') ; '6216.27' -> Decimal('6216.27') ; '%0,35' -> None"""
     if not text:
         return None
     text = text.strip()
+    if not re.fullmatch(r"[\d.,]+", text):
+        return None
     if "," in text:
         text = text.replace(".", "").replace(",", ".")
     try:
@@ -260,65 +275,87 @@ def _parse_price_text(text):
         return None
 
 
+def _parse_source_time(text, simdi=None):
+    """
+    Kaynaktaki '15:19:49' saatini bugünün tarihiyle birleştirip (Türkiye
+    saati) zaman damgasına çevirir. Saat şu andan ileride görünüyorsa
+    (gece yarısını geçmişsek) dünkü saat kabul edilir.
+    """
+    if not text:
+        return None
+    m = _TIME_RE.match(text.strip())
+    if not m:
+        return None
+    simdi = timezone.localtime(simdi or timezone.now())
+    try:
+        zaman = simdi.replace(
+            hour=int(m.group(1)), minute=int(m.group(2)),
+            second=int(m.group(3) or 0), microsecond=0,
+        )
+    except ValueError:
+        return None
+    if zaman - simdi > datetime.timedelta(minutes=5):
+        zaman -= datetime.timedelta(days=1)
+    return zaman
+
+
+def parse_source_html(html_text, simdi=None):
+    """
+    canlidoviz.com kapalı çarşı sayfasının HTML'inden fiyatları çıkarır.
+
+    Dönüş: {'HAS': (alis, satis, kaynak_zamani), 'CEYREK': (...), ...}
+    kaynak_zamani, kaynağın o satır için yazdığı son güncelleme saatidir
+    (bulunamazsa None).
+    """
+    sonuc = {}
+
+    for kaynak_kodu, row_html in _ROW_RE.findall(html_text):
+        hedefler = SOURCE_CODE_MAP.get(kaynak_kodu.strip())
+        if not hedefler:
+            continue
+        alis = _parse_price_text(_alan(row_html, "bA"))
+        satis = _parse_price_text(_alan(row_html, "amount"))
+        if not (alis and satis):
+            continue
+        zaman = _parse_source_time(_alan(row_html, "lastUpdate"), simdi)
+        for kod in hedefler:
+            sonuc.setdefault(kod, (alis, satis, zaman))
+
+    # ONS $ satırının data-code'u yok; ons-altin linkini içeren satırdan okunur.
+    # Tek fiyat yayınlanıyor, alış = satış kabul edilir.
+    for row_html in _ANY_ROW_RE.findall(html_text):
+        if "/altin-fiyatlari/ons-altin" not in row_html:
+            continue
+        fiyat = _parse_price_text(_alan(row_html, "amount"))
+        if fiyat:
+            # Bu satırda saat yazmıyor; aynı sayfadaki has altının saati kullanılır.
+            zaman = _parse_source_time(_alan(row_html, "lastUpdate"), simdi)
+            if zaman is None and "HAS" in sonuc:
+                zaman = sonuc["HAS"][2]
+            sonuc["ONSUSD"] = (fiyat, fiyat, zaman)
+        break
+
+    return sonuc
+
+
 def fetch_source_prices():
     """
-    dovizgrafik.com/altin sayfasındaki Kapalı Çarşı önerilen fiyatlar
-    tablosundan gerçek alış/satış fiyatlarını okumaya çalışır. RESMİ BİR API
-    DEĞİLDİR — sayfa görünümü değişirse boş sözlük döndürebilir, bu normaldir
-    ve çağıran taraf (update_all_rates) bunu otomatik olarak yedek
-    hesaplamayla telafi eder.
-
-    Satış hücresinde fiyatın yanında değişim yüzdesi de yazıyor
-    (ör. "6094.93 -0.82%") - _NUM_RE ilk sayıyı (fiyatı) yakalayıp yüzdeyi
-    otomatik göz ardı eder.
-
-    Dönüş: {'HAS': (alis, satis), 'CEYREK': (alis, satis), ...}
+    canlidoviz.com kapalı çarşı sayfasını indirip parse_source_html ile
+    okur. RESMİ BİR API DEĞİLDİR — sayfa görünümü değişirse boş sözlük
+    döndürebilir; çağıran taraf (update_all_rates) bunu yedek hesaplamayla
+    telafi eder.
     """
     headers = {
         "User-Agent": (
             "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 "
             "(KHTML, like Gecko) Chrome/124.0 Safari/537.36"
-        )
+        ),
+        "Accept-Language": "tr-TR,tr;q=0.9",
+        "Cache-Control": "no-cache",
     }
     response = requests.get(SOURCE_URL, headers=headers, timeout=10)
     response.raise_for_status()
-    html_text = response.text
-
-    sonuc = {}
-    kullanilan = set()
-
-    for row_html in _ROW_RE.findall(html_text):
-        cells_html = _CELL_RE.findall(row_html)
-        if len(cells_html) < 3:
-            continue
-
-        cells = [_strip_tags(c) for c in cells_html]
-        baslik = cells[0]
-        if not baslik:
-            continue
-
-        for anahtar, kod in SOURCE_LABEL_MAP:
-            if kod in kullanilan or anahtar not in baslik:
-                continue
-
-            alis_match = _NUM_RE.search(cells[1])
-            alis = _parse_price_text(alis_match.group(0)) if alis_match else None
-
-            satis_match = _NUM_RE.search(cells[2])
-            satis = _parse_price_text(satis_match.group(0)) if satis_match else None
-
-            if alis and satis:
-                sonuc[kod] = (alis, satis)
-                kullanilan.add(kod)
-            break
-
-    # ÖZEL DURUM: "Ata Cumhuriyet" tek satırı hem ATA hem CUMHURIYET koduna kopyalanır.
-    if "ATA_CUM" in sonuc:
-        sonuc["ATA"] = sonuc["ATA_CUM"]
-        sonuc["CUMHURIYET"] = sonuc["ATA_CUM"]
-        del sonuc["ATA_CUM"]
-
-    return sonuc
+    return parse_source_html(response.text)
 
 
 def fetch_fx_rates():
@@ -354,7 +391,7 @@ def is_tracked(code):
     return FinancialData.objects.filter(code=code).exists()
 
 
-def upsert(code, name, sell_price, log, buy_price=None, default_multiplier=None):
+def upsert(code, name, sell_price, log, buy_price=None, default_multiplier=None, source_time=None):
     """
     ÖNEMLİ: Bu fonksiyon kayıt oluşturulurken (created=True) hariç ASLA
     sell_multiplier, name (görünen ad), is_visible veya display_order
@@ -388,6 +425,11 @@ def upsert(code, name, sell_price, log, buy_price=None, default_multiplier=None)
         "sell_price": sell_price,
         "buy_price": buy_price,
     }
+    # Kaynağın kendi "son güncelleme" saati. SADECE canlı kaynaktan okunan
+    # fiyatlarda yazılır; yedek hesaplamada eski değer kalır, böylece site
+    # verinin canlı olmadığını anlayıp ziyaretçiye uyarı gösterebilir.
+    if source_time is not None:
+        defaults["source_updated_at"] = source_time
 
     bugun = timezone.localtime(timezone.now()).date()
 
@@ -433,7 +475,7 @@ def upsert(code, name, sell_price, log, buy_price=None, default_multiplier=None)
 def update_all_rates(log=print):
     """
     Tüm altın ve gümüş kurlarını çekip veritabanını günceller. Önce
-    dovizgrafik.com/altin'den gerçek Kapalı Çarşı verisini dener; bulamadığı
+    canlidoviz.com'dan gerçek Kapalı Çarşı verisini dener; bulamadığı
     kalemler için gold-api.com + exchangerate-api.com'dan hesaplanan yaklaşık
     değere otomatik olarak döner. Ağ hatası olursa exception fırlatır (çağıran
     taraf yakalamalı).
@@ -441,9 +483,9 @@ def update_all_rates(log=print):
     scraped = {}
     try:
         scraped = fetch_source_prices()
-        log(f"dovizgrafik.com/altin verisi: {len(scraped)} kalem bulundu.")
+        log(f"canlidoviz.com verisi: {len(scraped)} kalem bulundu.")
     except Exception as exc:
-        log(f"dovizgrafik.com/altin'den veri çekilemedi ({exc}), yedek hesaplamaya geçiliyor.")
+        log(f"canlidoviz.com'dan veri çekilemedi ({exc}), yedek hesaplamaya geçiliyor.")
 
     fx_rates = fetch_fx_rates()
     usd_try = fx_rates["USD"]
@@ -451,12 +493,14 @@ def update_all_rates(log=print):
     # Has altın gram fiyatı (diğer tüm gram hesaplarının temeli) - HER ZAMAN
     # takip edilir, panelden seçilmesi gerekmez (bkz. CORE_CODES).
     if "HAS" in scraped:
-        alis, satis = scraped["HAS"]
+        alis, satis, zaman = scraped["HAS"]
         gram_has_try = satis
-        upsert("HAS", GRAM_GOLD_ITEMS["HAS"][0], satis, log, buy_price=alis)
+        has_zaman = zaman
+        upsert("HAS", GRAM_GOLD_ITEMS["HAS"][0], satis, log, buy_price=alis, source_time=zaman)
     else:
         xau_ons_usd = fetch_metal_ounce_usd("XAU")
         gram_has_try = ounce_usd_to_gram_try(xau_ons_usd, usd_try)
+        has_zaman = None  # yedek hesap: canlı değil, kaynak saati yazılmaz
         upsert("HAS", GRAM_GOLD_ITEMS["HAS"][0], gram_has_try, log)
 
     # --- AŞAĞIDAKİLERİN HEPSİ SEÇİME BAĞLI ---
@@ -469,32 +513,32 @@ def update_all_rates(log=print):
         if code == "HAS" or not is_tracked(code):
             continue
         if code in scraped:
-            alis, satis = scraped[code]
-            upsert(code, name, satis, log, buy_price=alis)
+            alis, satis, zaman = scraped[code]
+            upsert(code, name, satis, log, buy_price=alis, source_time=zaman)
         else:
             carpan = MILYEM_ORANLARI[ayar]
-            upsert(code, name, gram_has_try * carpan, log)
+            upsert(code, name, gram_has_try * carpan, log, source_time=has_zaman)
 
     # Sikke/ölçü bazlı altınlar (kaynak siteden çekilebilenler + fallback formülü olanlar)
     for code, (name, gramaj, ayar, default_multiplier) in COIN_GOLD_ITEMS.items():
         if not is_tracked(code):
             continue
         if code in scraped:
-            alis, satis = scraped[code]
-            upsert(code, name, satis, log, buy_price=alis)
+            alis, satis, zaman = scraped[code]
+            upsert(code, name, satis, log, buy_price=alis, source_time=zaman)
         else:
             carpan = MILYEM_ORANLARI[ayar]
             upsert(code, name, gram_has_try * carpan * gramaj, log, default_multiplier=default_multiplier)
 
-    # "Eski Çeyrek" ve "5'li Ata" gibi kalemler - SADECE kaynak siteden canlı
+    # "Eski Çeyrek", "Eski Yarım", "Gram Altın (KÇ)" ve "5'li Ata" gibi kalemler - SADECE kaynak siteden canlı
     # çekilebilir, fallback formülü yok. Kaynağa erişilemezse bu turda
     # güncellenmezler (son bilinen fiyat sitede kalmaya devam eder).
     for code, name in EXTRA_SOURCE_ONLY_ITEMS.items():
         if not is_tracked(code):
             continue
         if code in scraped:
-            alis, satis = scraped[code]
-            upsert(code, name, satis, log, buy_price=alis)
+            alis, satis, zaman = scraped[code]
+            upsert(code, name, satis, log, buy_price=alis, source_time=zaman)
         else:
             log(f"  - {code}: kaynak siteden veri gelmedi, bu turda güncellenmedi.")
 
@@ -502,13 +546,13 @@ def update_all_rates(log=print):
     # ayrı bir "Ons Altın (TL)" satırı olmadığı için HER ZAMAN hesaplanarak yazılır.
     if is_tracked("ONS"):
         ons_try = gram_has_try * GRAM_PER_OUNCE
-        upsert("ONS", "Ons Altın (TL)", ons_try, log)
+        upsert("ONS", "Ons Altın (TL)", ons_try, log, source_time=has_zaman)
 
     # Ons altın (USD) - Piyasa Durumu başlığındaki hızlı özet için
     if is_tracked("ONSUSD"):
         if "ONSUSD" in scraped:
-            alis, satis = scraped["ONSUSD"]
-            upsert("ONSUSD", "Ons Altın (USD)", satis, log, buy_price=alis)
+            alis, satis, zaman = scraped["ONSUSD"]
+            upsert("ONSUSD", "Ons Altın (USD)", satis, log, buy_price=alis, source_time=zaman)
         else:
             xau_ons_usd = fetch_metal_ounce_usd("XAU")
             upsert("ONSUSD", "Ons Altın (USD)", xau_ons_usd, log)
@@ -516,8 +560,8 @@ def update_all_rates(log=print):
     # Gram gümüş
     if is_tracked("GUMUS"):
         if "GUMUS" in scraped:
-            alis, satis = scraped["GUMUS"]
-            upsert("GUMUS", "Gram Gümüş", satis, log, buy_price=alis)
+            alis, satis, zaman = scraped["GUMUS"]
+            upsert("GUMUS", "Gram Gümüş", satis, log, buy_price=alis, source_time=zaman)
         else:
             xag_ons_usd = fetch_metal_ounce_usd("XAG")
             gram_gumus_try = ounce_usd_to_gram_try(xag_ons_usd, usd_try)
