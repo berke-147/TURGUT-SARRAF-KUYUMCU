@@ -15,6 +15,11 @@ urlpatterns = [
     path('cevirici/', views.converter_page, name='converter'),
     path('iletisim/', views.contact_page, name='contact'),
     path('whatsapp/', views.whatsapp_redirect, name='whatsapp_redirect'),
+    path('hakkimizda/', views.hakkimizda_page, name='hakkimizda'),
+    path('sikca-sorulan-sorular/', views.sss_page, name='sss'),
+    path('hurda-altin-bozdurma/', views.hurda_altin_page, name='hurda_altin'),
+    path('altin-hesaplama/', views.altin_hesaplama_page, name='altin_hesaplama'),
+    path('fiyat-alarmi/', views.fiyat_alarmi_page, name='fiyat_alarmi'),
 
     # Yasal sayfalar (KVKK, gizlilik, çerez) - footer'dan bağlantılı
     path('kvkk-aydinlatma-metni/', TemplateView.as_view(template_name='yasal/kvkk.html'), name='kvkk'),
@@ -59,6 +64,21 @@ urlpatterns = [
     path('panel/haberler/yeni/', panel_views.news_create, name='panel_news_create'),
     path('panel/haberler/<int:pk>/duzenle/', panel_views.news_edit, name='panel_news_edit'),
     path('panel/haberler/<int:pk>/sil/', panel_views.news_delete, name='panel_news_delete'),
+
+    path('panel/site-ayarlari/', panel_views.site_ayarlari, name='panel_site_ayarlari'),
+    path('panel/sss/', panel_views.sss_list, name='panel_sss_list'),
+    path('panel/sss/yeni/', panel_views.sss_create, name='panel_sss_create'),
+    path('panel/sss/<int:pk>/duzenle/', panel_views.sss_edit, name='panel_sss_edit'),
+    path('panel/sss/<int:pk>/sil/', panel_views.sss_delete, name='panel_sss_delete'),
+    path('panel/yorumlar/', panel_views.yorum_list, name='panel_yorum_list'),
+    path('panel/yorumlar/yeni/', panel_views.yorum_create, name='panel_yorum_create'),
+    path('panel/yorumlar/<int:pk>/duzenle/', panel_views.yorum_edit, name='panel_yorum_edit'),
+    path('panel/yorumlar/<int:pk>/sil/', panel_views.yorum_delete, name='panel_yorum_delete'),
+    path('panel/ziyaretci-alarmlari/', panel_views.ziyaretci_alarm_list, name='panel_ziyaretci_alarm_list'),
+    path('panel/ziyaretci-alarmlari/<int:pk>/haber-verildi/', panel_views.ziyaretci_alarm_haber_verildi,
+         name='panel_ziyaretci_alarm_haber_verildi'),
+    path('panel/ziyaretci-alarmlari/<int:pk>/sil/', panel_views.ziyaretci_alarm_delete,
+         name='panel_ziyaretci_alarm_delete'),
 
     path('panel/blog/', panel_views.blog_list, name='panel_blog_list'),
     path('panel/blog/yeni/', panel_views.blog_create, name='panel_blog_create'),

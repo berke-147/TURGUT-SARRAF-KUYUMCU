@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load gorsel %}
 
 {% block title %}{{ haber.title }} | Turgut Sarraf{% endblock %}
 {% block meta_description %}{{ haber.content|striptags|truncatechars:160 }}{% endblock %}
@@ -30,7 +31,7 @@
 
             {% if haber.image %}
             <div class="detail-image" style="margin: 20px 0;">
-                <img src="{{ haber.image.url }}" alt="{{ haber.title }}">
+                {% kucuk_img haber.image 1200 haber.title oncelikli=True %}
             </div>
             {% endif %}
 

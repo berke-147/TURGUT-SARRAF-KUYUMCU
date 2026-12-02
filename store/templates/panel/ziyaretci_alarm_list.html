@@ -1,0 +1,89 @@
+{% extends 'base.html' %}
+{% load fiyat %}
+
+{% block title %}Ziyaretçi Fiyat Alarmları - Panel{% endblock %}
+
+{% block content %}
+
+    <section class="section">
+        <div class="container">
+            <div class="panel-header-row">
+                <h2>Ziyaretçi Fiyat Alarmları</h2>
+            </div>
+            <p class="empty-note" style="margin-bottom: 18px;">
+                Ziyaretçiler sitedeki <a href="{% url 'fiyat_alarmi' %}" target="_blank" rel="noopener">Fiyat Alarmı</a>
+                sayfasından "şu fiyata gelince haber ver" diye alarm kurar. Fiyat hedefe gelince alarm aşağıdaki
+                "Tetiklenenler" listesine düşer. E-posta ayarlıysa ziyaretçiye otomatik e-posta gider; telefon
+                bıraktıysa "WhatsApp'tan Haber Ver" ile hazır mesajı tek tıkla gönderebilirsiniz.
+            </p>
+
+            <h3 style="margin: 10px 0 12px;">Tetiklenenler</h3>
+            <table class="panel-table">
+                <thead>
+                    <tr>
+                        <th>Kalem</th>
+                        <th>Koşul</th>
+                        <th>Kişi</th>
+                        <th>Tetiklendi</th>
+                        <th>Durum</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for alarm in tetiklenenler %}
+                    <tr>
+                        <td>{{ alarm.name }}</td>
+                        <td>{{ alarm.get_yon_display }}: {{ alarm.hedef_fiyat|tl }} TL</td>
+                        <td>{{ alarm.ad|default:"-" }}<br><small>{{ alarm.telefon }} {{ alarm.email }}</small></td>
+                        <td>{{ alarm.tetiklendi_at|date:"d.m.Y H:i" }}<br><small>{{ alarm.tetiklenen_fiyat|tl }} TL</small></td>
+                        <td>
+                            {% if alarm.haber_verildi %}Haber verildi{% elif alarm.eposta_gonderildi %}E-posta gitti{% else %}<strong>Haber bekliyor</strong>{% endif %}
+                        </td>
+                        <td class="row-actions">
+                            {% if alarm.wa_link %}<a href="{{ alarm.wa_link }}" target="_blank" rel="noopener">WhatsApp'tan Haber Ver</a>{% endif %}
+                            {% if not alarm.haber_verildi %}
+                            <form method="post" action="{% url 'panel_ziyaretci_alarm_haber_verildi' alarm.pk %}" style="display:inline;">
+                                {% csrf_token %}
+                                <button type="submit" class="link-button">Haber Verildi</button>
+                            </form>
+                            {% endif %}
+                            <a href="{% url 'panel_ziyaretci_alarm_delete' alarm.pk %}">Sil</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="6">Henüz tetiklenen alarm yok.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <h3 style="margin: 28px 0 12px;">Bekleyen Alarmlar</h3>
+            <table class="panel-table">
+                <thead>
+                    <tr>
+                        <th>Kalem</th>
+                        <th>Koşul</th>
+                        <th>Kişi</th>
+                        <th>Kuruldu</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for alarm in bekleyenler %}
+                    <tr>
+                        <td>{{ alarm.name }}</td>
+                        <td>{{ alarm.get_yon_display }}: {{ alarm.hedef_fiyat|tl }} TL</td>
+                        <td>{{ alarm.ad|default:"-" }}<br><small>{{ alarm.telefon }} {{ alarm.email }}</small></td>
+                        <td>{{ alarm.created_at|date:"d.m.Y H:i" }}</td>
+                        <td class="row-actions"><a href="{% url 'panel_ziyaretci_alarm_delete' alarm.pk %}">Sil</a></td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="5">Bekleyen alarm yok.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <p style="margin-top: 18px;"><a href="{% url 'panel_dashboard' %}">&larr; Panele dön</a></p>
+        </div>
+    </section>
+
+{% endblock %}

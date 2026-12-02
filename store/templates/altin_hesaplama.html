@@ -1,0 +1,94 @@
+{% extends 'base.html' %}
+{% load static l10n %}
+
+{% block title %}Altın Hesaplama – Altınım Kaç TL Eder? | Turgut Sarraf{% endblock %}
+{% block meta_description %}Elinizdeki çeyrek, yarım, tam altın, bilezik ve gram altının bugün kaç TL ettiğini güncel Kapalı Çarşı fiyatlarıyla hesaplayın. Bozdurma ve satın alma değeri birlikte.{% endblock %}
+
+{% block content %}
+
+    <div class="page-header">
+        <div class="container" style="max-width: 820px;">
+            <div class="breadcrumb">
+                <a href="{% url 'home' %}">Ana Sayfa</a> / Altın Hesaplama
+            </div>
+            <span class="eyebrow">Sepet Hesaplayıcı</span>
+            <h1>Altınım Kaç TL Eder?</h1>
+        </div>
+    </div>
+
+    <section class="section">
+        <div class="container" style="max-width: 820px;">
+
+            {% include '_stale_warning.html' %}
+
+            <p class="empty-note" style="margin-bottom: 18px;">
+                Elinizdeki altınları satır satır ekleyin; ör. 3 adet çeyrek + 20 gram 22 ayar bilezik.
+                <strong>Bozdurma değeri</strong> bizim size ödeyeceğimiz yaklaşık tutarı,
+                <strong>satın alma değeri</strong> aynı altınları bugün almanın maliyetini gösterir.
+            </p>
+
+            <div class="converter-box hesap-kutu" id="altin-hesap" data-rates-url="{% url 'rates_api' %}">
+                <div id="hesap-satirlar"></div>
+                <button type="button" class="btn btn-secondary" id="hesap-satir-ekle">+ Satır Ekle</button>
+
+                <div class="hesap-toplam" aria-live="polite">
+                    <div>
+                        <span>Bozdurma Değeri (yaklaşık)</span>
+                        <strong id="hesap-toplam-alis">0,00 TL</strong>
+                    </div>
+                    <div>
+                        <span>Satın Alma Değeri</span>
+                        <strong id="hesap-toplam-satis">0,00 TL</strong>
+                    </div>
+                </div>
+                <p class="converter-note" id="hesap-not">Fiyatlar sayfa açıkken güncellenir.</p>
+            </div>
+
+            <template id="hesap-satir-sablon">
+                <div class="hesap-satir">
+                    <label class="gorunmez" data-for="tur">Altın türü</label>
+                    <select class="converter-select hesap-tur">
+                        <optgroup label="Sarrafiye / Piyasa">
+                            {% for k in kalemler %}{% if k.code != 'HAS' %}
+                            <option value="{{ k.code }}">{{ k.name }} (adet)</option>
+                            {% endif %}{% endfor %}
+                        </optgroup>
+                        {% if has %}
+                        <optgroup label="Gramla (bilezik, takı, hurda)">
+                            <option value="GR:1.000">24 ayar – gram</option>
+                            <option value="GR:0.916" selected>22 ayar – gram (bilezik)</option>
+                            <option value="GR:0.750">18 ayar – gram</option>
+                            <option value="GR:0.585">14 ayar – gram</option>
+                            <option value="GR:0.333">8 ayar – gram</option>
+                        </optgroup>
+                        {% endif %}
+                    </select>
+                    <label class="gorunmez" data-for="miktar">Miktar</label>
+                    <input type="number" class="converter-input hesap-miktar" value="1" min="0" step="any" inputmode="decimal">
+                    <span class="hesap-birim">adet</span>
+                    <span class="hesap-satir-tutar">0,00 TL</span>
+                    <button type="button" class="hesap-sil" aria-label="Satırı sil">&times;</button>
+                </div>
+            </template>
+
+            <script type="application/json" id="hesap-baslangic">{
+                {% for k in kalemler %}"{{ k.code|escapejs }}": {"buy": "{{ k.final_buy_price|unlocalize }}", "sell": "{{ k.final_sell_price|unlocalize }}"}{% if not forloop.last %},{% endif %}{% endfor %}
+            }</script>
+
+            <p class="product-meta" style="margin-top: 18px;">
+                Gramla hesaplamada has altının fiyatı ayarın milyemiyle çarpılır; işçilik ücreti dahil değildir.
+                Sonuçlar bilgilendirme amaçlıdır. Kesin tutar, mağazada ayar testi ve tartımdan sonra işlem anındaki kura
+                göre belirlenir.
+            </p>
+            <div class="panel-actions">
+                <a class="btn" href="{% url 'hurda_altin' %}">Altın Bozdurma Hakkında</a>
+                <a class="btn btn-secondary" href="{% url 'fiyat_alarmi' %}">Fiyat Alarmı Kur</a>
+            </div>
+        </div>
+    </section>
+
+{% endblock %}
+
+{% block extra_js %}
+<script src="{% static 'js/altin-hesaplama.js' %}" defer></script>
+{% endblock %}

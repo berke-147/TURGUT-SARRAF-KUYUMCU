@@ -19,7 +19,8 @@ class StaticViewSitemap(Sitemap):
     protocol = 'https'
 
     def items(self):
-        return ['home', 'market', 'product_list', 'converter', 'blog_list', 'news_list', 'contact',
+        return ['home', 'market', 'product_list', 'converter', 'altin_hesaplama', 'hurda_altin',
+                'fiyat_alarmi', 'sss', 'hakkimizda', 'blog_list', 'news_list', 'contact',
                 'kvkk', 'gizlilik', 'cerez']
 
     def location(self, item):
@@ -32,7 +33,7 @@ class ProductSitemap(Sitemap):
     protocol = 'https'
 
     def items(self):
-        return Product.objects.filter(is_active=True)
+        return Product.objects.filter(is_active=True).order_by('-created_at')
 
     def lastmod(self, obj):
         return obj.created_at
@@ -47,7 +48,7 @@ class NewsSitemap(Sitemap):
     protocol = 'https'
 
     def items(self):
-        return News.objects.filter(is_published=True, slug__gt='')
+        return News.objects.filter(is_published=True, slug__gt='').order_by('-created_at')
 
     def lastmod(self, obj):
         return obj.created_at
@@ -62,7 +63,7 @@ class BlogSitemap(Sitemap):
     protocol = 'https'
 
     def items(self):
-        return Blog.objects.filter(is_published=True)
+        return Blog.objects.filter(is_published=True).order_by('display_order', '-created_at')
 
     def lastmod(self, obj):
         return obj.created_at

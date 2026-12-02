@@ -5,6 +5,7 @@ from django.contrib.auth.forms import AuthenticationForm
 from .models import (
     Product, News, FinancialData, Category,
     ProductColorOption, ContactMessage, Blog,
+    SiteAyarlari, SSS, MusteriYorumu, FiyatAlarmi,
 )
 
 
@@ -43,7 +44,7 @@ class ProductForm(forms.ModelForm):
             'product_type',
             'weight_gram', 'purity', 'labor_cost', 'price_multiplier',
             'fixed_price',
-            'is_active',
+            'is_active', 'in_stock',
         ]
         widgets = {
             'name': forms.TextInput(attrs={'class': 'panel-input'}),
@@ -58,6 +59,7 @@ class ProductForm(forms.ModelForm):
             'price_multiplier': forms.NumberInput(attrs={'class': 'panel-input', 'step': '0.0001'}),
             'fixed_price': forms.NumberInput(attrs={'class': 'panel-input', 'step': '0.01'}),
             'is_active': forms.CheckboxInput(attrs={'class': 'panel-checkbox'}),
+            'in_stock': forms.CheckboxInput(attrs={'class': 'panel-checkbox'}),
         }
 
     def __init__(self, *args, **kwargs):
@@ -107,26 +109,25 @@ class CategoryForm(forms.ModelForm):
         }
 
 
-class ContactMessageForm(forms.ModelForm):
+class BotKorumasi(forms.Form):
     """
-    Site içindeki İletişim & Mağaza sayfasındaki genel iletişim formu.
-    KVKK onay kutusu zorunludur; işaretlenmeden mesaj kaydedilmez.
+    Ziyaretçi formlarına eklenen görünmez spam koruması:
+    - Bal küpü: gerçek kullanıcı "website" alanını görmez, botlar doldurur.
+    - Formun ne zaman açıldığı (imzalı). Çok hızlı gönderilen form bottur.
     """
-    # --- Spam koruması (ziyaretçi görmez) ---
-    # Bal küpü: gerçek kullanıcı bu alanı görmez, botlar doldurur.
     website = forms.CharField(required=False, widget=forms.TextInput(attrs={
         'autocomplete': 'off', 'tabindex': '-1',
     }))
-    # Formun ne zaman açıldığı (imzalı). Çok hızlı gönderilen form bottur.
     form_zamani = forms.CharField(required=False, widget=forms.HiddenInput)
 
     MIN_DOLDURMA_SURESI = 3        # saniye
     MAX_FORM_OMRU = 24 * 60 * 60   # saniye
+    IMZA_TUZU = 'iletisim'
 
     def __init__(self, *args, **kwargs):
         super().__init__(*args, **kwargs)
         if not self.is_bound:
-            self.fields['form_zamani'].initial = signing.TimestampSigner(salt='iletisim').sign('form')
+            self.fields['form_zamani'].initial = signing.TimestampSigner(salt=self.IMZA_TUZU).sign('form')
 
     def bot_mu(self):
         """
@@ -136,7 +137,7 @@ class ContactMessageForm(forms.ModelForm):
         if self.data.get('website'):
             return True
         imza = self.data.get('form_zamani', '')
-        signer = signing.TimestampSigner(salt='iletisim')
+        signer = signing.TimestampSigner(salt=self.IMZA_TUZU)
         try:
             signer.unsign(imza, max_age=self.MAX_FORM_OMRU)
         except signing.BadSignature:
@@ -146,6 +147,13 @@ class ContactMessageForm(forms.ModelForm):
             return True  # hâlâ 3 sn'den genç: çok hızlı dolduruldu
         except signing.SignatureExpired:
             return False
+
+
+class ContactMessageForm(BotKorumasi, forms.ModelForm):
+    """
+    Site içindeki İletişim & Mağaza sayfasındaki genel iletişim formu.
+    KVKK onay kutusu zorunludur; işaretlenmeden mesaj kaydedilmez.
+    """
 
     kvkk_onayi = forms.BooleanField(
         required=True,
@@ -242,3 +250,102 @@ class NewsForm(forms.ModelForm):
             'category': forms.Select(attrs={'class': 'panel-input'}),
             'is_published': forms.CheckboxInput(attrs={'class': 'panel-checkbox'}),
         }
+
+
+class _PanelFormu(forms.ModelForm):
+    """Tüm alanlara panel-input sınıfını ekler (checkbox'lar hariç)."""
+    def __init__(self, *args, **kwargs):
+        super().__init__(*args, **kwargs)
+        for alan in self.fields.values():
+            if isinstance(alan.widget, forms.CheckboxInput):
+                alan.widget.attrs.setdefault('class', 'panel-checkbox')
+            else:
+                alan.widget.attrs.setdefault('class', 'panel-input')
+
+
+class SiteAyarlariForm(_PanelFormu):
+    class Meta:
+        model = SiteAyarlari
+        exclude = ['guncellendi']
+        widgets = {
+            'calisma_saatleri': forms.Textarea(attrs={'rows': 4}),
+            'hakkimizda_metni': forms.Textarea(attrs={'rows': 10}),
+            'tatil_baslangic': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'tatil_bitis': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'google_puan': forms.NumberInput(attrs={'step': '0.1', 'min': '1', 'max': '5'}),
+        }
+
+
+class SSSForm(_PanelFormu):
+    class Meta:
+        model = SSS
+        fields = ['soru', 'cevap', 'sira', 'yayinda']
+        widgets = {'cevap': forms.Textarea(attrs={'rows': 6})}
+
+
+class MusteriYorumuForm(_PanelFormu):
+    class Meta:
+        model = MusteriYorumu
+        fields = ['ad', 'puan', 'metin', 'tarih', 'sira', 'yayinda']
+        widgets = {
+            'metin': forms.Textarea(attrs={'rows': 5}),
+            'tarih': forms.DateInput(attrs={'type': 'date'}, format='%Y-%m-%d'),
+            'puan': forms.NumberInput(attrs={'min': '1', 'max': '5'}),
+        }
+
+    def clean_puan(self):
+        puan = self.cleaned_data['puan']
+        if not 1 <= puan <= 5:
+            raise forms.ValidationError('Puan 1 ile 5 arasında olmalı.')
+        return puan
+
+
+class FiyatAlarmiForm(BotKorumasi, forms.ModelForm):
+    """Ziyaretçinin fiyat alarmı kurduğu form (e-posta veya telefon zorunlu)."""
+    IMZA_TUZU = 'fiyat-alarmi'
+
+    code = forms.ChoiceField(label="Altın Türü")
+    kvkk_onayi = forms.BooleanField(
+        required=True,
+        label="KVKK Aydınlatma Metni'ni okudum, alarm bildirimi için iletişim bilgilerimin işlenmesini kabul ediyorum.",
+        error_messages={'required': "Alarm kurabilmek için KVKK Aydınlatma Metni'ni onaylamalısınız."},
+        widget=forms.CheckboxInput(attrs={'class': 'panel-checkbox'}),
+    )
+
+    class Meta:
+        model = FiyatAlarmi
+        fields = ['code', 'yon', 'hedef_fiyat', 'ad', 'email', 'telefon', 'kvkk_onayi']
+        widgets = {
+            'yon': forms.Select(attrs={'class': 'panel-input'}),
+            'hedef_fiyat': forms.NumberInput(attrs={'class': 'panel-input', 'step': '0.01', 'min': '1',
+                                                    'placeholder': 'ör. 3000'}),
+            'ad': forms.TextInput(attrs={'class': 'panel-input', 'placeholder': 'Adınız (opsiyonel)'}),
+            'email': forms.EmailInput(attrs={'class': 'panel-input', 'placeholder': 'E-posta'}),
+            'telefon': forms.TextInput(attrs={'class': 'panel-input', 'placeholder': '05xx xxx xx xx'}),
+        }
+        labels = {'yon': 'Ne zaman haber verelim?', 'hedef_fiyat': 'Hedef Fiyat (TL)'}
+
+    def __init__(self, *args, kalemler=(), **kwargs):
+        super().__init__(*args, **kwargs)
+        self.kalem_adlari = {k.code: k.name for k in kalemler}
+        self.fields['code'].choices = [(k.code, k.name) for k in kalemler]
+        self.fields['code'].widget.attrs['class'] = 'panel-input'
+
+    def clean_hedef_fiyat(self):
+        fiyat = self.cleaned_data['hedef_fiyat']
+        if fiyat is None or fiyat <= 0:
+            raise forms.ValidationError('Geçerli bir fiyat girin.')
+        return fiyat
+
+    def clean(self):
+        cleaned = super().clean()
+        if not cleaned.get('email') and not cleaned.get('telefon'):
+            raise forms.ValidationError('Size haber verebilmemiz için e-posta veya telefon numarası yazın.')
+        return cleaned
+
+    def save(self, commit=True):
+        alarm = super().save(commit=False)
+        alarm.name = self.kalem_adlari.get(alarm.code, alarm.code)
+        if commit:
+            alarm.save()
+        return alarm

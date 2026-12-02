@@ -1,0 +1,58 @@
+{% extends 'base.html' %}
+{% load static %}
+
+{% block title %}Hakkımızda | Turgut Sarraf Kuyumculuk – Bucak{% endblock %}
+{% block meta_description %}Turgut Sarraf Kuyumculuk: Bucak'ta altın alım satımı, bozdurma ve özel tasarım takılarda güvenilir adres. Hikayemiz ve çalışma anlayışımız.{% endblock %}
+
+{% block content %}
+
+    <div class="page-header">
+        <div class="container">
+            <div class="breadcrumb">
+                <a href="{% url 'home' %}">Ana Sayfa</a> / Hakkımızda
+            </div>
+            <span class="eyebrow">Hikayemiz</span>
+            <h1>Hakkımızda</h1>
+        </div>
+    </div>
+
+    <section class="section">
+        <div class="container metin-sayfa">
+            {% if site_ayarlari.hakkimizda_metni %}
+                {{ site_ayarlari.hakkimizda_metni|linebreaks }}
+            {% else %}
+                <p class="metin-giris">
+                    Turgut Sarraf Kuyumculuk{% if site_ayarlari.kurulus_yili %}, {{ site_ayarlari.kurulus_yili }} yılından bu yana{% endif %}
+                    {{ business_city|default:"Bucak" }}'ta altın alım satımı, sarrafiye ve kuyum ürünlerinde hizmet veren bir aile işletmesidir.
+                </p>
+                <p>
+                    Tezgahımızın önündeki her müşteriye aynı dürüstlükle yaklaşırız: altının ayarı sizin gözünüzün önünde
+                    test edilir, gramı hassas terazide tartılır, fiyatı Kapalı Çarşı'nın güncel kuruyla açıkça hesaplanır.
+                    Sitemizdeki fiyatlar da bu anlayışla, piyasa verilerinden anlık olarak güncellenir.
+                </p>
+                <p>
+                    Çeyrek, yarım, tam ve cumhuriyet altınından bileziğe, alyanstan özel tasarım takılara kadar geniş bir
+                    koleksiyon sunuyor; elinizdeki altınları güncel alış fiyatından alıyor, ürünlerimizi faturalı ve
+                    garantili olarak satıyoruz.
+                </p>
+                <p class="gj-slogan">Gücü Yansıtan Altın, Güveni Veren İsimdir.</p>
+            {% endif %}
+
+            <div class="hizmet-grid" style="margin-top: 32px;">
+                <a class="hizmet-kart" href="{% url 'product_list' %}">
+                    <strong>Koleksiyonumuz</strong>
+                    <span>Bilezik, yüzük, kolye ve daha fazlası</span>
+                </a>
+                <a class="hizmet-kart" href="{% url 'hurda_altin' %}">
+                    <strong>Altın Bozdurma</strong>
+                    <span>Şeffaf ayar testi, anında ödeme</span>
+                </a>
+                <a class="hizmet-kart" href="{% url 'contact' %}">
+                    <strong>Mağazamıza Gelin</strong>
+                    <span>{{ business_street_address|default:"Adres ve çalışma saatleri" }}</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
+{% endblock %}

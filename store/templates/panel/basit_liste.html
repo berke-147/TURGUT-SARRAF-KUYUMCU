@@ -1,0 +1,45 @@
+{% extends 'base.html' %}
+
+{% block title %}{{ baslik }} - Panel{% endblock %}
+
+{% block content %}
+
+    <section class="section">
+        <div class="container">
+            <div class="panel-header-row">
+                <h2>{{ baslik }}</h2>
+                <a href="{% url yeni_url %}" class="btn">+ Yeni Ekle</a>
+            </div>
+            <p class="empty-note" style="margin-bottom: 18px;">{{ aciklama }} <a href="{% url site_url %}" target="_blank" rel="noopener">Sitede gör &rarr;</a></p>
+
+            <table class="panel-table">
+                <thead>
+                    <tr>
+                        <th>Sıra</th>
+                        <th>Kayıt</th>
+                        <th>Yayında mı</th>
+                        <th></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    {% for kayit in kayitlar %}
+                    <tr>
+                        <td>{{ kayit.sira }}</td>
+                        <td>{{ kayit }}</td>
+                        <td>{% if kayit.yayinda %}Evet{% else %}Hayır{% endif %}</td>
+                        <td class="row-actions">
+                            <a href="{% url duzenle_url kayit.pk %}">Düzenle</a>
+                            <a href="{% url sil_url kayit.pk %}">Sil</a>
+                        </td>
+                    </tr>
+                    {% empty %}
+                    <tr><td colspan="4">Henüz kayıt eklenmedi.</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+
+            <p style="margin-top: 18px;"><a href="{% url 'panel_dashboard' %}">&larr; Panele dön</a></p>
+        </div>
+    </section>
+
+{% endblock %}

@@ -1,0 +1,56 @@
+{% extends 'base.html' %}
+
+{% block title %}Sıkça Sorulan Sorular | Turgut Sarraf Kuyumculuk{% endblock %}
+{% block meta_description %}Altın ayarı, işçilik, fatura, garanti, altın bozdurma ve ürün ayırtma hakkında sıkça sorulan sorular ve cevapları.{% endblock %}
+
+{% block content %}
+
+    <div class="page-header">
+        <div class="container">
+            <div class="breadcrumb">
+                <a href="{% url 'home' %}">Ana Sayfa</a> / Sıkça Sorulan Sorular
+            </div>
+            <span class="eyebrow">Merak Edilenler</span>
+            <h1>Sıkça Sorulan Sorular</h1>
+        </div>
+    </div>
+
+    <section class="section">
+        <div class="container metin-sayfa">
+            {% for soru in sorular %}
+            <details class="sss-oge"{% if forloop.first %} open{% endif %}>
+                <summary>{{ soru.soru }}</summary>
+                <div class="sss-cevap">{{ soru.cevap|linebreaks }}</div>
+            </details>
+            {% empty %}
+            <p class="empty-note">Henüz soru eklenmedi.</p>
+            {% endfor %}
+
+            <div class="converter-box" style="margin-top: 32px;">
+                <h3>Sorunuzun cevabını bulamadınız mı?</h3>
+                <p>Bize WhatsApp'tan yazabilir ya da mağazamızı arayabilirsiniz.</p>
+                <div class="panel-actions">
+                    {% if whatsapp_number %}<a class="btn" href="{% url 'whatsapp_redirect' %}?kaynak=genel">WhatsApp'tan Sor</a>{% endif %}
+                    <a class="btn btn-secondary" href="{% url 'contact' %}">İletişim</a>
+                </div>
+            </div>
+        </div>
+    </section>
+
+    {% if sorular %}
+    <script type="application/ld+json">
+    {
+        "@context": "https://schema.org",
+        "@type": "FAQPage",
+        "mainEntity": [{% for soru in sorular %}
+            {
+                "@type": "Question",
+                "name": "{{ soru.soru|escapejs }}",
+                "acceptedAnswer": {"@type": "Answer", "text": "{{ soru.cevap|escapejs }}"}
+            }{% if not forloop.last %},{% endif %}{% endfor %}
+        ]
+    }
+    </script>
+    {% endif %}
+
+{% endblock %}

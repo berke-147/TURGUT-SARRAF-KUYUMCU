@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load gorsel %}
 
 {% block title %}{{ yazi.title }} | Turgut Sarraf{% endblock %}
 {% block meta_description %}{{ yazi.ozet_goster }}{% endblock %}
@@ -32,7 +33,7 @@
 
             {% if yazi.cover_image %}
             <div class="detail-image" style="margin: 20px 0;">
-                <img src="{{ yazi.cover_image.url }}" alt="{{ yazi.title }}">
+                {% kucuk_img yazi.cover_image 1200 yazi.title oncelikli=True %}
             </div>
             {% endif %}
 
@@ -51,7 +52,7 @@
                 <a class="news-card" href="{% url 'blog_detail' digeri.slug %}">
                     {% if digeri.cover_image %}
                     <div class="news-thumb">
-                        <img src="{{ digeri.cover_image.url }}" alt="{{ digeri.title }}">
+                        {% kucuk_img digeri.cover_image 800 digeri.title %}
                     </div>
                     {% endif %}
                     <div class="news-body">

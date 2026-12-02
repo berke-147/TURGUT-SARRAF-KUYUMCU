@@ -52,11 +52,14 @@ SEÇİME BAĞLI TAKİP (is_tracked):
 import datetime
 import decimal
 import re
+import logging
 
 import requests
 from django.utils import timezone
 
-from .models import FinancialData, PriceAlert, RateSnapshot
+from .models import FinancialData, FiyatAlarmi, PriceAlert, RateSnapshot
+
+logger = logging.getLogger(__name__)
 
 # Fiyat geçmişi örnekleme aralığı: bir kalem için EN FAZLA bu sıklıkta
 # geçmiş satırı yazılır (robot 3 sn'de bir dönse bile). Grafik için 5 dk
@@ -65,6 +68,9 @@ GECMIS_ARALIGI = datetime.timedelta(minutes=5)
 
 # Bu süreden eski geçmiş kayıtları otomatik silinir.
 GECMIS_SAKLAMA = datetime.timedelta(days=90)
+
+# Gerçekleşmeyen ziyaretçi fiyat alarmları bu süreden sonra silinir.
+ALARM_SAKLAMA = datetime.timedelta(days=183)
 
 # Fiyat dedektörü eşiği: son uyarıdan bu yana birikimli değişim bu yüzdeyi
 # aşarsa panel kullanıcısına yeni bir uyarı (PriceAlert) düşer.
@@ -114,6 +120,47 @@ def _degisimi_denetle(code, name, sell_price):
         pass
 
 
+def _alarm_epostasi_gonder(alarm):
+    from django.conf import settings
+    from django.core.mail import send_mail
+
+    if not alarm.email or not getattr(settings, 'EMAIL_HOST', ''):
+        return False
+    try:
+        send_mail(
+            f"Fiyat alarmınız: {alarm.name}",
+            alarm.bildirim_metni() + "\n\nTurgut Sarraf Kuyumculuk\n" + getattr(settings, 'SITE_DOMAIN', ''),
+            None,
+            [alarm.email],
+        )
+        return True
+    except Exception:
+        logger.warning("Fiyat alarmı e-postası gönderilemedi (alarm #%s)", alarm.pk, exc_info=True)
+        return False
+
+
+def fiyat_alarmlarini_denetle(kalem):
+    """
+    Bu kalem için bekleyen ziyaretçi alarmlarından koşulu sağlananları
+    tetikler. Karşılaştırma sitede görünen (çarpanlı) satış fiyatıyla yapılır.
+    Hata olursa sessizce geçer: alarmlar kur güncellemesini asla aksatmamalı.
+    """
+    try:
+        fiyat = kalem.final_sell_price
+        if not fiyat or fiyat <= 0:
+            return
+        bekleyenler = FiyatAlarmi.objects.filter(code=kalem.code, tetiklendi_at__isnull=True)
+        tetiklenecekler = [a for a in bekleyenler if a.kosul_saglandi_mi(fiyat)]
+        simdi = timezone.now()
+        for alarm in tetiklenecekler:
+            alarm.tetiklendi_at = simdi
+            alarm.tetiklenen_fiyat = round(fiyat, 2)
+            alarm.eposta_gonderildi = _alarm_epostasi_gonder(alarm)
+            alarm.save(update_fields=['tetiklendi_at', 'tetiklenen_fiyat', 'eposta_gonderildi'])
+    except Exception:
+        logger.warning("Fiyat alarmları denetlenemedi (%s)", getattr(kalem, 'code', '?'), exc_info=True)
+
+
 def _gecmisi_kaydet(code, buy_price, sell_price):
     """
     Kalemin fiyat geçmişine (grafik verisi) örnek yazar - ama son örnekten
@@ -136,6 +183,11 @@ def _gecmisi_kaydet(code, buy_price, sell_price):
         # Temizlik: eski kayıtları sil (her örnek yazımında çalışsa da
         # 5 dakikada bir küçük bir delete sorgusudur, yük oluşturmaz).
         RateSnapshot.objects.filter(created_at__lt=simdi - GECMIS_SAKLAMA).delete()
+
+        # KVKK: gerçekleşmeyen ziyaretçi alarmları 6 ay, gerçekleşip haber
+        # tetiklenenler 30 gün sonra silinir (bkz. KVKK Aydınlatma Metni).
+        FiyatAlarmi.objects.filter(tetiklendi_at__isnull=True, created_at__lt=simdi - ALARM_SAKLAMA).delete()
+        FiyatAlarmi.objects.filter(tetiklendi_at__lt=simdi - datetime.timedelta(days=30)).delete()
     except Exception:
         pass
 
@@ -489,6 +541,9 @@ def upsert(code, name, sell_price, log, buy_price=None, default_multiplier=None,
     # Dedektör: %1'lik birikimli değişimde panel kullanıcısına uyarı düşer.
     if not created:
         _degisimi_denetle(code, obj.name, sell_price)
+
+    # Ziyaretçilerin kurduğu fiyat alarmları (sitedeki çarpanlı satış fiyatına göre).
+    fiyat_alarmlarini_denetle(obj)
 
     durum = "oluşturuldu" if created else "güncellendi"
     log(f"  - {code} {durum}: {sell_price} TL")

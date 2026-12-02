@@ -30,9 +30,14 @@
     <meta name="twitter:card" content="summary_large_image">
     <meta name="twitter:title" content="{% block twitter_title %}{{ business_name|default:'Turgut Sarraf Kuyumculuk' }}{% endblock %}">
     <meta name="twitter:description" content="{% block twitter_description %}Güncel altın ve gümüş fiyatları, özel tasarım kuyum ürünleri.{% endblock %}">
+    {% block twitter_image %}<meta name="twitter:image" content="{{ site_domain }}{% static 'img/og-default.jpg' %}">{% endblock %}
 
+    <!-- Yazı tipleri: yalnızca sitede gerçekten kullanılan kalınlıklar yüklenir
+         ve sayfanın çizilmesini bekletmez (önce sistem yazı tipiyle açılır). -->
     <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,500;0,600;0,700;1,500&family=Playfair+Display:wght@400;500;600;700&family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="preload" as="style" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Playfair+Display:ital,wght@0,700;1,400&family=Inter:wght@400;500;600;700&display=swap" onload="this.onload=null;this.rel='stylesheet'">
+    <noscript><link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Cormorant+Garamond:ital,wght@0,600;0,700;1,500&family=Playfair+Display:ital,wght@0,700;1,400&family=Inter:wght@400;500;600;700&display=swap"></noscript>
     <link rel="stylesheet" href="{% static 'css/style.css' %}">
 
     <!-- Google'a işletme olarak tanınmak için (Google Business Profile ile birlikte kullanılır) -->
@@ -56,6 +61,7 @@
         "url": "{{ site_domain|escapejs }}",
         "logo": "{{ site_domain|escapejs }}{% static 'img/logo-light-256.png' %}",
         "image": "{{ site_domain|escapejs }}{% static 'img/og-default.jpg' %}"
+        {% if site_ayarlari.sosyal_hesaplar %},"sameAs": [{% for ad, url in site_ayarlari.sosyal_hesaplar %}"{{ url|escapejs }}"{% if not forloop.last %}, {% endif %}{% endfor %}]{% endif %}
         {% if business_phone %},"telephone": "{{ business_phone|escapejs }}"{% endif %}
         {% if business_street_address %},"address": {
             "@type": "PostalAddress",
@@ -92,6 +98,7 @@
     {% endif %}
 </head>
 <body>
+    <a href="#icerik" class="skip-link">İçeriğe atla</a>
     {% if request.path|slice:":7" == '/panel/' %}
     <script>
         (function () {
@@ -100,6 +107,12 @@
             }
         })();
     </script>
+    {% endif %}
+
+    {% if site_ayarlari.tatil_goster %}
+    <div class="tatil-seridi" role="status">
+        <div class="container">{{ site_ayarlari.tatil_mesaji }}</div>
+    </div>
     {% endif %}
 
     <!-- Üst şerit: koyu zemin üzerine slogan + telefon. Modern sitelerin
@@ -145,7 +158,9 @@
     </div>
     {% endif %}
 
+    <main id="icerik" tabindex="-1">
     {% block content %}{% endblock %}
+    </main>
 
     <footer class="site-footer">
         <div class="container">
@@ -153,6 +168,13 @@
                 <img src="{% static 'img/logo-dark.png' %}" alt="Turgut Sarraf" class="footer-logo">
                 <h4>Turgut Sarraf</h4>
                 <p class="footer-slogan">Gücü Yansıtan Altın, Güveni Veren İsimdir.</p>
+                {% if site_ayarlari.sosyal_hesaplar %}
+                <div class="footer-sosyal">
+                    {% for ad, url in site_ayarlari.sosyal_hesaplar %}
+                    <a href="{{ url }}" target="_blank" rel="noopener me" aria-label="{{ ad }} hesabımız">{{ ad }}</a>
+                    {% endfor %}
+                </div>
+                {% endif %}
             </div>
             <div class="footer-col">
                 <h4>Bağlantılar</h4>
@@ -163,6 +185,14 @@
                 <a href="{% url 'news_list' %}">Haberler</a>
                 <a href="{% url 'blog_list' %}">Blog</a>
                 <a href="{% url 'contact' %}">İletişim &amp; Mağaza</a>
+            </div>
+            <div class="footer-col">
+                <h4>Hizmetler</h4>
+                <a href="{% url 'altin_hesaplama' %}">Altın Hesaplama</a>
+                <a href="{% url 'fiyat_alarmi' %}">Fiyat Alarmı</a>
+                <a href="{% url 'hurda_altin' %}">Hurda Altın / Bozdurma</a>
+                <a href="{% url 'sss' %}">Sıkça Sorulan Sorular</a>
+                <a href="{% url 'hakkimizda' %}">Hakkımızda</a>
             </div>
             <div class="footer-col">
                 <h4>İletişim</h4>

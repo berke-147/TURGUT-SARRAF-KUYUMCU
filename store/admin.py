@@ -3,6 +3,7 @@ from .models import (
     FinancialData, Product, News, Category,
     ProductImage, ProductColorOption, ProductSizeOption,
     ContactMessage, WhatsAppClick, Blog,
+    SiteAyarlari, SSS, MusteriYorumu, FiyatAlarmi,
 )
 
 # 1. FİNANSAL VERİ YÖNETİMİ (Döviz & Sarrafiye)
@@ -135,3 +136,25 @@ class BlogAdmin(admin.ModelAdmin):
     list_editable = ('display_order',)
     search_fields = ('title', 'content', 'excerpt')
     prepopulated_fields = {'slug': ('title',)}
+
+# 8. PANELDEN DE DÜZENLENEBİLEN YENİ KAYITLAR
+admin.site.register(SiteAyarlari)
+
+
+@admin.register(SSS)
+class SSSAdmin(admin.ModelAdmin):
+    list_display = ('soru', 'sira', 'yayinda')
+    list_editable = ('sira', 'yayinda')
+
+
+@admin.register(MusteriYorumu)
+class MusteriYorumuAdmin(admin.ModelAdmin):
+    list_display = ('ad', 'puan', 'tarih', 'sira', 'yayinda')
+    list_editable = ('sira', 'yayinda')
+
+
+@admin.register(FiyatAlarmi)
+class FiyatAlarmiAdmin(admin.ModelAdmin):
+    list_display = ('name', 'yon', 'hedef_fiyat', 'ad', 'telefon', 'email', 'created_at', 'tetiklendi_at', 'haber_verildi')
+    list_filter = ('code', 'yon', 'haber_verildi')
+    search_fields = ('ad', 'email', 'telefon')
