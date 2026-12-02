@@ -1,0 +1,31 @@
+{% extends 'base.html' %}
+{% comment %}
+Yasal sayfaların ortak iskeleti (KVKK, gizlilik, çerez).
+ÖNEMLİ: Metinler genel bir şablondur. Yayına almadan önce bir avukat ya da
+KVKK danışmanı tarafından işletmeye göre kontrol edilmelidir.
+Metinler güncellenince YASAL_METIN_TARIHI (settings.py / .env) değiştirilmeli.
+{% endcomment %}
+
+{% block content %}
+    <div class="page-header page-header--compact">
+        <div class="container" style="max-width: 820px;">
+            <div class="breadcrumb">
+                <a href="{% url 'home' %}">Ana Sayfa</a> / {% block yasal_baslik %}{% endblock %}
+            </div>
+        </div>
+    </div>
+
+    <section class="section">
+        <div class="container yasal-metin" style="max-width: 820px;">
+            <h1>{% block yasal_h1 %}{% endblock %}</h1>
+            <p class="news-date">Son güncelleme: {{ yasal_metin_tarihi }}</p>
+            {% block yasal_icerik %}{% endblock %}
+
+            <p class="yasal-baglantilar">
+                <a href="{% url 'kvkk' %}">KVKK Aydınlatma Metni</a> &middot;
+                <a href="{% url 'gizlilik' %}">Gizlilik Politikası</a> &middot;
+                <a href="{% url 'cerez' %}">Çerez Politikası</a>
+            </p>
+        </div>
+    </section>
+{% endblock %}

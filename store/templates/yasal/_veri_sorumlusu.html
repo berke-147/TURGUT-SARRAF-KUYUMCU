@@ -1,0 +1,7 @@
+<ul>
+    <li><strong>Veri sorumlusu:</strong> {{ business_name|default:"Turgut Sarraf Kuyumculuk" }}</li>
+    {% if business_street_address %}<li><strong>Adres:</strong> {{ business_street_address }}{% if business_city %}, {{ business_city }}{% endif %}</li>{% endif %}
+    {% if business_phone %}<li><strong>Telefon:</strong> <a href="tel:{{ business_phone }}">{{ business_phone }}</a></li>{% endif %}
+    {% if kvkk_iletisim_eposta %}<li><strong>E-posta:</strong> <a href="mailto:{{ kvkk_iletisim_eposta }}">{{ kvkk_iletisim_eposta }}</a></li>{% endif %}
+    <li><strong>İnternet sitesi:</strong> {{ site_domain }}</li>
+</ul>

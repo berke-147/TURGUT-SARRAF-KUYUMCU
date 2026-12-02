@@ -101,6 +101,16 @@
                             {{ form.message }}
                             {% if form.message.errors %}<p class="alert alert-error">{{ form.message.errors|striptags }}</p>{% endif %}
                         </div>
+                        <div class="panel-field kvkk-onay">
+                            <label class="kvkk-onay-label" for="{{ form.kvkk_onayi.id_for_label }}">
+                                {{ form.kvkk_onayi }}
+                                <span>
+                                    <a href="{% url 'kvkk' %}" target="_blank" rel="noopener">KVKK Aydınlatma Metni</a>'ni okudum,
+                                    kişisel verilerimin talebime yanıt verilmesi amacıyla işlenmesini kabul ediyorum.
+                                </span>
+                            </label>
+                            {% if form.kvkk_onayi.errors %}<p class="alert alert-error">{{ form.kvkk_onayi.errors|striptags }}</p>{% endif %}
+                        </div>
                         <button type="submit" class="btn">Gönder</button>
                     </form>
                 </div>

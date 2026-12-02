@@ -73,13 +73,21 @@
     </script>
 
     {% if ga4_measurement_id %}
-    <!-- Google Analytics 4 -->
-    <script async src="https://www.googletagmanager.com/gtag/js?id={{ ga4_measurement_id }}"></script>
+    <!-- Google Analytics 4: KVKK gereği SADECE ziyaretçi çerez bannerından
+         "Kabul Et" dediyse yüklenir (bkz. sayfa sonundaki çerez scripti). -->
     <script>
-        window.dataLayer = window.dataLayer || [];
-        function gtag(){dataLayer.push(arguments);}
-        gtag('js', new Date());
-        gtag('config', '{{ ga4_measurement_id }}');
+        window.turgutGaYukle = function () {
+            if (window.turgutGaYuklendi) return;
+            window.turgutGaYuklendi = true;
+            var s = document.createElement('script');
+            s.async = true;
+            s.src = 'https://www.googletagmanager.com/gtag/js?id={{ ga4_measurement_id|escapejs }}';
+            document.head.appendChild(s);
+            window.dataLayer = window.dataLayer || [];
+            window.gtag = function () { dataLayer.push(arguments); };
+            gtag('js', new Date());
+            gtag('config', '{{ ga4_measurement_id|escapejs }}');
+        };
     </script>
     {% endif %}
 </head>
@@ -171,6 +179,16 @@
             </div>
         </div>
         <div class="footer-bottom">
+            <p class="footer-legal">
+                <a href="{% url 'kvkk' %}">KVKK Aydınlatma Metni</a> &middot;
+                <a href="{% url 'gizlilik' %}">Gizlilik Politikası</a> &middot;
+                <a href="{% url 'cerez' %}">Çerez Politikası</a>{% if ga4_measurement_id %} &middot;
+                <a href="#" data-cerez-tercih>Çerez Tercihleri</a>{% endif %}
+            </p>
+            <p class="footer-disclaimer">
+                Sitedeki fiyatlar piyasa verilerine göre otomatik hesaplanır ve bilgilendirme amaçlıdır.
+                Kesin fiyat için mağazamızla iletişime geçiniz.
+            </p>
             &copy; {% now "Y" %} Turgut Sarraf. Tüm hakları saklıdır.
         </div>
     </footer>
@@ -179,6 +197,42 @@
     <a href="{% url 'whatsapp_redirect' %}?kaynak=genel" class="whatsapp-float" aria-label="WhatsApp'tan yazın" title="WhatsApp'tan yazın">
         <svg viewBox="0 0 24 24"><path d="M12.04 2C6.58 2 2.13 6.45 2.13 11.91c0 1.75.46 3.45 1.32 4.95L2.05 22l5.25-1.38a9.9 9.9 0 0 0 4.74 1.21h.01c5.46 0 9.91-4.45 9.91-9.92 0-2.65-1.03-5.14-2.9-7.01A9.82 9.82 0 0 0 12.04 2zm5.8 14.15c-.24.68-1.4 1.32-1.93 1.4-.5.08-1.12.11-1.81-.11-.42-.13-.96-.31-1.65-.6-2.9-1.25-4.79-4.17-4.94-4.36-.14-.2-1.18-1.57-1.18-3 0-1.42.75-2.12 1.02-2.41.26-.29.57-.36.76-.36h.55c.18 0 .42-.07.65.5.24.58.81 2 .88 2.14.07.14.12.31.02.5-.09.19-.14.31-.28.48-.14.16-.29.36-.42.48-.14.13-.28.28-.12.55.16.28.71 1.17 1.53 1.9 1.05.94 1.94 1.23 2.21 1.37.28.14.44.12.6-.07.17-.19.71-.83.9-1.11.19-.28.38-.24.64-.15.26.1 1.67.79 1.95.93.28.14.47.21.53.33.07.12.07.68-.17 1.36z"/></svg>
     </a>
+    {% endif %}
+
+    {% if ga4_measurement_id %}
+    <!-- Çerez onayı: analitik çerezler yalnızca "Kabul Et" ile yüklenir. -->
+    <div class="cerez-banner" id="cerez-banner" role="dialog" aria-live="polite" aria-label="Çerez tercihi" hidden>
+        <p>
+            Sitemizde zorunlu çerezlerin yanında, ziyaret istatistiklerini ölçmek için onayınızla
+            Google Analytics çerezleri kullanıyoruz. Ayrıntılar:
+            <a href="{% url 'cerez' %}">Çerez Politikası</a>.
+        </p>
+        <div class="cerez-banner-butonlar">
+            <button type="button" class="btn btn-secondary" data-cerez="hayir">Reddet</button>
+            <button type="button" class="btn" data-cerez="evet">Kabul Et</button>
+        </div>
+    </div>
+    <script>
+        (function () {
+            var ANAHTAR = 'cerezOnayi';
+            var banner = document.getElementById('cerez-banner');
+            function oku() { try { return localStorage.getItem(ANAHTAR); } catch (e) { return null; } }
+            function yaz(v) { try { localStorage.setItem(ANAHTAR, v); } catch (e) {} }
+            var secim = oku();
+            if (secim === 'evet') window.turgutGaYukle();
+            else if (secim !== 'hayir') banner.hidden = false;
+            banner.addEventListener('click', function (e) {
+                var deger = e.target.getAttribute('data-cerez');
+                if (!deger) return;
+                yaz(deger);
+                banner.hidden = true;
+                if (deger === 'evet') window.turgutGaYukle();
+            });
+            document.querySelectorAll('[data-cerez-tercih]').forEach(function (a) {
+                a.addEventListener('click', function (e) { e.preventDefault(); banner.hidden = false; });
+            });
+        })();
+    </script>
     {% endif %}
 
     <script src="{% static 'js/rates.js' %}" defer></script>

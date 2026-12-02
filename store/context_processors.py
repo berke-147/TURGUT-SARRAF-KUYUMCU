@@ -24,4 +24,6 @@ def seo_settings(request):
             f"{getattr(settings, 'BUSINESS_LATITUDE', '')},{getattr(settings, 'BUSINESS_LONGITUDE', '')}"
         ),
         'whatsapp_number': getattr(settings, 'WHATSAPP_NUMBER', ''),
+        'yasal_metin_tarihi': getattr(settings, 'YASAL_METIN_TARIHI', ''),
+        'kvkk_iletisim_eposta': getattr(settings, 'KVKK_ILETISIM_EPOSTA', ''),
     }

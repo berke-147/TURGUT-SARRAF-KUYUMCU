@@ -107,10 +107,20 @@ class CategoryForm(forms.ModelForm):
 
 
 class ContactMessageForm(forms.ModelForm):
-    """Site içindeki İletişim & Mağaza sayfasındaki genel iletişim formu."""
+    """
+    Site içindeki İletişim & Mağaza sayfasındaki genel iletişim formu.
+    KVKK onay kutusu zorunludur; işaretlenmeden mesaj kaydedilmez.
+    """
+    kvkk_onayi = forms.BooleanField(
+        required=True,
+        label="KVKK Aydınlatma Metni'ni okudum, kişisel verilerimin talebime yanıt verilmesi amacıyla işlenmesini kabul ediyorum.",
+        error_messages={'required': "Mesaj gönderebilmek için KVKK Aydınlatma Metni'ni onaylamalısınız."},
+        widget=forms.CheckboxInput(attrs={'class': 'panel-checkbox'}),
+    )
+
     class Meta:
         model = ContactMessage
-        fields = ['name', 'phone', 'email', 'message']
+        fields = ['name', 'phone', 'email', 'message', 'kvkk_onayi']
         widgets = {
             'name': forms.TextInput(attrs={'class': 'panel-input', 'placeholder': 'Ad Soyad'}),
             'phone': forms.TextInput(attrs={'class': 'panel-input', 'placeholder': 'Telefon (opsiyonel)'}),

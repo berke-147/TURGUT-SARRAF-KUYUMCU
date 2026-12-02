@@ -1,4 +1,5 @@
 {% extends 'base.html' %}
+{% load fiyat %}
 {% load static %}
 
 {% block title %}Turgut Sarraf{% endblock %}
@@ -84,9 +85,9 @@
                     {% for veri in altin_verileri %}
                     <div class="rate-card" data-code="{{ veri.code }}">
                         <h3>{{ veri.name }}</h3>
-                        <p class="price" data-field="price">{{ veri.final_sell_price }} TL</p>
+                        <p class="price" data-field="price">{{ veri.final_sell_price|tl }} TL</p>
                         <p class="change {% if veri.change_percent > 0 %}up{% elif veri.change_percent < 0 %}down{% endif %}" data-field="change">{% if veri.change_percent > 0 %}+{% endif %}{{ veri.change_percent }}%</p>
-                        <p class="buy" data-field="buy">Alış: {{ veri.final_buy_price }} TL</p>
+                        <p class="buy" data-field="buy">Alış: {{ veri.final_buy_price|tl }} TL</p>
                     </div>
                     {% empty %}
                     <p class="empty-note">Henüz altın verisi girilmedi.</p>
@@ -130,7 +131,7 @@
                             <span class="badge">{{ urun.weight_gram }} gr</span>
                         </div>
                         {% endif %}
-                        <p class="product-price">{{ urun.hesapla_fiyat }} TL</p>
+                        <p class="product-price">{{ urun.hesapla_fiyat|tl }} TL</p>
                     </div>
                 </a>
                 {% empty %}

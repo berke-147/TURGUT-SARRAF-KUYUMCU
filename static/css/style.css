@@ -2735,3 +2735,75 @@ select.panel-input {
   .board-name { font-size: .66rem; }
   .board-pct { font-size: .6rem !important; }
 }
+
+/* ---------- Yasal sayfalar, KVKK onay kutusu, çerez bannerı ---------- */
+.yasal-metin h2 {
+  font-size: 1.15rem;
+  margin: 28px 0 10px;
+}
+.yasal-metin p,
+.yasal-metin li { line-height: 1.7; }
+.yasal-metin ul { padding-left: 20px; margin: 0 0 12px; }
+.yasal-tablo { width: 100%; margin: 8px 0 14px; }
+.yasal-tablo th { text-align: left; }
+.yasal-baglantilar {
+  margin-top: 32px;
+  padding-top: 16px;
+  border-top: 1px solid var(--border);
+  font-size: .9rem;
+}
+
+.panel-field .kvkk-onay-label {
+  display: flex;
+  gap: 10px;
+  align-items: flex-start;
+  font-weight: 400;
+  font-size: .88rem;
+  line-height: 1.5;
+  cursor: pointer;
+}
+.kvkk-onay-label input { margin-top: 3px; flex-shrink: 0; }
+.kvkk-onay-label a { text-decoration: underline; color: var(--gold-deep); }
+
+.footer-legal { margin: 0 0 6px; }
+.footer-legal a { color: inherit; text-decoration: underline; }
+.footer-disclaimer {
+  margin: 0 auto 8px;
+  max-width: 640px;
+  font-size: .78rem;
+  opacity: .8;
+}
+
+.cerez-banner {
+  position: fixed;
+  left: 16px;
+  right: 16px;
+  bottom: 16px;
+  z-index: 1000;
+  max-width: 720px;
+  margin: 0 auto;
+  padding: 16px 18px;
+  background: var(--navy);
+  color: var(--cream);
+  border: 1px solid var(--gold);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow);
+  display: flex;
+  flex-wrap: wrap;
+  gap: 12px 18px;
+  align-items: center;
+}
+.cerez-banner[hidden] { display: none; }
+.cerez-banner p { margin: 0; flex: 1 1 320px; font-size: .88rem; line-height: 1.5; }
+.cerez-banner a { color: var(--gold-light); }
+.cerez-banner-butonlar { display: flex; gap: 10px; }
+.cerez-banner .btn {
+  background: var(--gold);
+  color: var(--navy);
+  border-color: var(--gold);
+}
+.cerez-banner .btn-secondary {
+  background: transparent;
+  color: var(--cream);
+  border: 1px solid var(--gold-light);
+}

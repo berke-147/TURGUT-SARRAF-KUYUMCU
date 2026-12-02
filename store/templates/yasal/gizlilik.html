@@ -1,0 +1,56 @@
+{% extends 'yasal/_yasal_base.html' %}
+
+{% block title %}Gizlilik Politikası | Turgut Sarraf{% endblock %}
+{% block meta_description %}Turgut Sarraf Kuyumculuk internet sitesi gizlilik politikası.{% endblock %}
+{% block yasal_baslik %}Gizlilik Politikası{% endblock %}
+{% block yasal_h1 %}Gizlilik Politikası{% endblock %}
+
+{% block yasal_icerik %}
+<p>
+    {{ business_name|default:"Turgut Sarraf Kuyumculuk" }} olarak ziyaretçilerimizin gizliliğine önem
+    veriyoruz. Bu politika, internet sitemizi kullanırken hangi bilgilerin toplandığını ve nasıl
+    korunduğunu açıklar. Kişisel verilerinizin işlenmesine ilişkin ayrıntılı bilgi için
+    <a href="{% url 'kvkk' %}">KVKK Aydınlatma Metni</a>'ni okuyabilirsiniz.
+</p>
+
+<h2>Topladığımız Bilgiler</h2>
+<ul>
+    <li>İletişim formunu doldurduğunuzda yazdığınız ad, telefon, e-posta ve mesaj.</li>
+    <li>Sitenin güvenli çalışması için gerekli teknik kayıtlar ve zorunlu çerezler.</li>
+    <li>Onay vermeniz halinde, Google Analytics ile anonim ziyaret istatistikleri.</li>
+</ul>
+
+<h2>Bilgilerin Kullanımı</h2>
+<p>
+    Bilgilerinizi yalnızca talebinize yanıt vermek, sitemizi güvenli ve düzgün çalıştırmak ve (onayınız
+    varsa) site kullanımını ölçmek için kullanırız. Bilgilerinizi reklam amacıyla satmayız veya
+    kiralamayız.
+</p>
+
+<h2>Online Satış ve Ödeme</h2>
+<p>
+    Sitemiz üzerinden online satış veya ödeme yapılmaz; kart bilgisi toplanmaz. Satın alma işlemleri
+    mağazamızda gerçekleşir.
+</p>
+
+<h2>Fiyat Bilgileri</h2>
+<p>
+    Sitede gösterilen altın ve ürün fiyatları piyasa verilerine göre otomatik hesaplanır ve yalnızca
+    bilgilendirme amaçlıdır. Kesin satış fiyatı mağazada, işlem anındaki kura göre belirlenir.
+</p>
+
+<h2>Güvenlik</h2>
+<p>
+    Site HTTPS ile şifreli bağlantı üzerinden yayınlanır. Yönetim paneline yalnızca yetkili kişiler
+    erişebilir.
+</p>
+
+<h2>Dış Bağlantılar</h2>
+<p>
+    Sitemizde WhatsApp, Google Haritalar gibi üçüncü taraf hizmetlere bağlantılar bulunur. Bu
+    hizmetlerin gizlilik uygulamalarından ilgili hizmet sağlayıcılar sorumludur.
+</p>
+
+<h2>İletişim</h2>
+{% include 'yasal/_veri_sorumlusu.html' %}
+{% endblock %}

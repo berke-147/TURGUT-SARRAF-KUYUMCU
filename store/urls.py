@@ -1,4 +1,5 @@
 from django.urls import path
+from django.views.generic import TemplateView
 from . import views
 from . import panel_views
 
@@ -13,6 +14,11 @@ urlpatterns = [
     path('cevirici/', views.converter_page, name='converter'),
     path('iletisim/', views.contact_page, name='contact'),
     path('whatsapp/', views.whatsapp_redirect, name='whatsapp_redirect'),
+
+    # Yasal sayfalar (KVKK, gizlilik, çerez) - footer'dan bağlantılı
+    path('kvkk-aydinlatma-metni/', TemplateView.as_view(template_name='yasal/kvkk.html'), name='kvkk'),
+    path('gizlilik-politikasi/', TemplateView.as_view(template_name='yasal/gizlilik.html'), name='gizlilik'),
+    path('cerez-politikasi/', TemplateView.as_view(template_name='yasal/cerez.html'), name='cerez'),
     path('api/kurlar/', views.rates_api, name='rates_api'),
     path('api/kurlar/<str:code>/gecmis/', views.rate_history_api, name='rate_history_api'),
 
