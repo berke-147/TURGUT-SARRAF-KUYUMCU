@@ -259,6 +259,19 @@ def _alan(row_html, alan_adi):
     return m.group(1).strip() if m else None
 
 
+def _onceki_kapanis(row_html):
+    """
+    Kaynağın kendi 'önceki kapanış' fiyatı: değişim hücresindeki
+    <span cp="6.046,11" dt="change"> etiketinin cp özniteliği. canlidoviz'in
+    gösterdiği % değişim de buna göre hesaplanır.
+    """
+    for etiket in re.findall(r"<span\b[^>]*>", row_html, re.IGNORECASE):
+        if re.search(r'\bdt="change"', etiket, re.IGNORECASE):
+            m = re.search(r'\bcp="([^"]+)"', etiket, re.IGNORECASE)
+            return _parse_price_text(m.group(1)) if m else None
+    return None
+
+
 def _parse_price_text(text):
     """'6.216,27' -> Decimal('6216.27') ; '6216.27' -> Decimal('6216.27') ; '%0,35' -> None"""
     if not text:
@@ -303,9 +316,10 @@ def parse_source_html(html_text, simdi=None):
     """
     canlidoviz.com kapalı çarşı sayfasının HTML'inden fiyatları çıkarır.
 
-    Dönüş: {'HAS': (alis, satis, kaynak_zamani), 'CEYREK': (...), ...}
-    kaynak_zamani, kaynağın o satır için yazdığı son güncelleme saatidir
-    (bulunamazsa None).
+    Dönüş: {'HAS': (alis, satis, kaynak_zamani, onceki_kapanis), ...}
+    kaynak_zamani, kaynağın o satır için yazdığı son güncelleme saatidir;
+    onceki_kapanis, kaynağın % değişimi hesapladığı dünkü kapanış satış
+    fiyatıdır (bulunamazsa ikisi de None).
     """
     sonuc = {}
 
@@ -318,8 +332,9 @@ def parse_source_html(html_text, simdi=None):
         if not (alis and satis):
             continue
         zaman = _parse_source_time(_alan(row_html, "lastUpdate"), simdi)
+        onceki = _onceki_kapanis(row_html)
         for kod in hedefler:
-            sonuc.setdefault(kod, (alis, satis, zaman))
+            sonuc.setdefault(kod, (alis, satis, zaman, onceki))
 
     # ONS $ satırının data-code'u yok; ons-altin linkini içeren satırdan okunur.
     # Tek fiyat yayınlanıyor, alış = satış kabul edilir.
@@ -332,7 +347,7 @@ def parse_source_html(html_text, simdi=None):
             zaman = _parse_source_time(_alan(row_html, "lastUpdate"), simdi)
             if zaman is None and "HAS" in sonuc:
                 zaman = sonuc["HAS"][2]
-            sonuc["ONSUSD"] = (fiyat, fiyat, zaman)
+            sonuc["ONSUSD"] = (fiyat, fiyat, zaman, _onceki_kapanis(row_html))
         break
 
     return sonuc
@@ -391,7 +406,8 @@ def is_tracked(code):
     return FinancialData.objects.filter(code=code).exists()
 
 
-def upsert(code, name, sell_price, log, buy_price=None, default_multiplier=None, source_time=None):
+def upsert(code, name, sell_price, log, buy_price=None, default_multiplier=None, source_time=None,
+           previous_close=None):
     """
     ÖNEMLİ: Bu fonksiyon kayıt oluşturulurken (created=True) hariç ASLA
     sell_multiplier, name (görünen ad), is_visible veya display_order
@@ -433,7 +449,13 @@ def upsert(code, name, sell_price, log, buy_price=None, default_multiplier=None,
 
     bugun = timezone.localtime(timezone.now()).date()
 
-    if mevcut is None:
+    if previous_close is not None and previous_close > 0:
+        # Kaynak kendi dünkü kapanışını veriyorsa DOĞRUDAN onu kullan: sitede
+        # görünen % değişim kaynaktakiyle birebir aynı olur. (Kendi tuttuğumuz
+        # "dünkü son fiyat" kaynak değişince ya da robot gece çalışmayınca
+        # yanlış kalabiliyordu - ör. gümüş +%10 görünmesi.)
+        defaults["previous_sell_price"] = round(previous_close, 4)
+    elif mevcut is None:
         # İlk kayıt: referans fiyat kendisi olsun, değişim %0 gösterilsin.
         defaults["previous_sell_price"] = sell_price
     else:
@@ -493,14 +515,16 @@ def update_all_rates(log=print):
     # Has altın gram fiyatı (diğer tüm gram hesaplarının temeli) - HER ZAMAN
     # takip edilir, panelden seçilmesi gerekmez (bkz. CORE_CODES).
     if "HAS" in scraped:
-        alis, satis, zaman = scraped["HAS"]
+        alis, satis, zaman, onceki = scraped["HAS"]
         gram_has_try = satis
         has_zaman = zaman
-        upsert("HAS", GRAM_GOLD_ITEMS["HAS"][0], satis, log, buy_price=alis, source_time=zaman)
+        has_onceki = onceki
+        upsert("HAS", GRAM_GOLD_ITEMS["HAS"][0], satis, log, buy_price=alis, source_time=zaman, previous_close=onceki)
     else:
         xau_ons_usd = fetch_metal_ounce_usd("XAU")
         gram_has_try = ounce_usd_to_gram_try(xau_ons_usd, usd_try)
         has_zaman = None  # yedek hesap: canlı değil, kaynak saati yazılmaz
+        has_onceki = None
         upsert("HAS", GRAM_GOLD_ITEMS["HAS"][0], gram_has_try, log)
 
     # --- AŞAĞIDAKİLERİN HEPSİ SEÇİME BAĞLI ---
@@ -513,19 +537,20 @@ def update_all_rates(log=print):
         if code == "HAS" or not is_tracked(code):
             continue
         if code in scraped:
-            alis, satis, zaman = scraped[code]
-            upsert(code, name, satis, log, buy_price=alis, source_time=zaman)
+            alis, satis, zaman, onceki = scraped[code]
+            upsert(code, name, satis, log, buy_price=alis, source_time=zaman, previous_close=onceki)
         else:
             carpan = MILYEM_ORANLARI[ayar]
-            upsert(code, name, gram_has_try * carpan, log, source_time=has_zaman)
+            upsert(code, name, gram_has_try * carpan, log, source_time=has_zaman,
+                   previous_close=has_onceki * carpan if has_onceki else None)
 
     # Sikke/ölçü bazlı altınlar (kaynak siteden çekilebilenler + fallback formülü olanlar)
     for code, (name, gramaj, ayar, default_multiplier) in COIN_GOLD_ITEMS.items():
         if not is_tracked(code):
             continue
         if code in scraped:
-            alis, satis, zaman = scraped[code]
-            upsert(code, name, satis, log, buy_price=alis, source_time=zaman)
+            alis, satis, zaman, onceki = scraped[code]
+            upsert(code, name, satis, log, buy_price=alis, source_time=zaman, previous_close=onceki)
         else:
             carpan = MILYEM_ORANLARI[ayar]
             upsert(code, name, gram_has_try * carpan * gramaj, log, default_multiplier=default_multiplier)
@@ -537,8 +562,8 @@ def update_all_rates(log=print):
         if not is_tracked(code):
             continue
         if code in scraped:
-            alis, satis, zaman = scraped[code]
-            upsert(code, name, satis, log, buy_price=alis, source_time=zaman)
+            alis, satis, zaman, onceki = scraped[code]
+            upsert(code, name, satis, log, buy_price=alis, source_time=zaman, previous_close=onceki)
         else:
             log(f"  - {code}: kaynak siteden veri gelmedi, bu turda güncellenmedi.")
 
@@ -546,13 +571,14 @@ def update_all_rates(log=print):
     # ayrı bir "Ons Altın (TL)" satırı olmadığı için HER ZAMAN hesaplanarak yazılır.
     if is_tracked("ONS"):
         ons_try = gram_has_try * GRAM_PER_OUNCE
-        upsert("ONS", "Ons Altın (TL)", ons_try, log, source_time=has_zaman)
+        upsert("ONS", "Ons Altın (TL)", ons_try, log, source_time=has_zaman,
+               previous_close=has_onceki * GRAM_PER_OUNCE if has_onceki else None)
 
     # Ons altın (USD) - Piyasa Durumu başlığındaki hızlı özet için
     if is_tracked("ONSUSD"):
         if "ONSUSD" in scraped:
-            alis, satis, zaman = scraped["ONSUSD"]
-            upsert("ONSUSD", "Ons Altın (USD)", satis, log, buy_price=alis, source_time=zaman)
+            alis, satis, zaman, onceki = scraped["ONSUSD"]
+            upsert("ONSUSD", "Ons Altın (USD)", satis, log, buy_price=alis, source_time=zaman, previous_close=onceki)
         else:
             xau_ons_usd = fetch_metal_ounce_usd("XAU")
             upsert("ONSUSD", "Ons Altın (USD)", xau_ons_usd, log)
@@ -560,8 +586,8 @@ def update_all_rates(log=print):
     # Gram gümüş
     if is_tracked("GUMUS"):
         if "GUMUS" in scraped:
-            alis, satis, zaman = scraped["GUMUS"]
-            upsert("GUMUS", "Gram Gümüş", satis, log, buy_price=alis, source_time=zaman)
+            alis, satis, zaman, onceki = scraped["GUMUS"]
+            upsert("GUMUS", "Gram Gümüş", satis, log, buy_price=alis, source_time=zaman, previous_close=onceki)
         else:
             xag_ons_usd = fetch_metal_ounce_usd("XAG")
             gram_gumus_try = ounce_usd_to_gram_try(xag_ons_usd, usd_try)
