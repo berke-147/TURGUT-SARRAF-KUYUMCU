@@ -114,18 +114,45 @@ STORAGES = {
 # ÖNBELLEK: dosya tabanlı. Kur API yanıtı (2 sn) ve kötüye kullanım
 # sayaçları (panel giriş denemesi, iletişim formu) burada tutulur. Dosya
 # tabanlı olduğu için sunucudaki tüm Python süreçleri aynı veriyi görür.
-CACHES = {
-    'default': {
-        'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
-        'LOCATION': BASE_DIR / 'cache',
-        'TIMEOUT': 300,
+def _yazilabilir_klasor(klasor):
+    """Klasörü oluşturmayı ve içine yazmayı dener; olmazsa False döner.
+    Sunucuda izin sorunu olursa site AÇILMAYA DEVAM ETSİN diye kullanılır."""
+    try:
+        klasor.mkdir(exist_ok=True)
+        deneme = klasor / '.yazma-testi'
+        deneme.write_text('ok')
+        deneme.unlink()
+        return True
+    except OSError:
+        return False
+
+
+CACHE_DIR = BASE_DIR / 'cache'
+if _yazilabilir_klasor(CACHE_DIR):
+    CACHES = {
+        'default': {
+            'BACKEND': 'django.core.cache.backends.filebased.FileBasedCache',
+            'LOCATION': CACHE_DIR,
+            'TIMEOUT': 300,
+        }
     }
-}
+else:
+    # Klasör yazılamıyorsa bellek içi önbelleğe düş (site yine çalışır).
+    CACHES = {'default': {'BACKEND': 'django.core.cache.backends.locmem.LocMemCache'}}
 
 # HATA KAYDI: uyarı ve hatalar logs/django.log dosyasına (ve konsola) yazılır.
 # Canlıda bir şey bozulursa önce bu dosyaya bakılır.
+# Klasör/dosya yazılamazsa sadece konsola (cPanel'de stderr.log) yazılır,
+# site yine açılır.
 LOG_DIR = BASE_DIR / 'logs'
-LOG_DIR.mkdir(exist_ok=True)
+LOG_DOSYASI_YAZILABILIR = _yazilabilir_klasor(LOG_DIR)
+if LOG_DOSYASI_YAZILABILIR:
+    try:
+        with open(LOG_DIR / 'django.log', 'a', encoding='utf-8'):
+            pass
+    except OSError:
+        LOG_DOSYASI_YAZILABILIR = False
+_LOG_HANDLERLARI = ['konsol', 'dosya'] if LOG_DOSYASI_YAZILABILIR else ['konsol']
 LOGGING = {
     'version': 1,
     'disable_existing_loggers': False,
@@ -144,11 +171,13 @@ LOGGING = {
             'level': 'WARNING',
         },
     },
-    'root': {'handlers': ['konsol', 'dosya'], 'level': 'INFO'},
+    'root': {'handlers': _LOG_HANDLERLARI, 'level': 'INFO'},
     'loggers': {
-        'django': {'handlers': ['konsol', 'dosya'], 'level': 'INFO', 'propagate': False},
+        'django': {'handlers': _LOG_HANDLERLARI, 'level': 'INFO', 'propagate': False},
     },
 }
+if not LOG_DOSYASI_YAZILABILIR:
+    del LOGGING['handlers']['dosya']
 
 # E-POSTA (opsiyonel): İletişim formundan mesaj gelince dükkan sahibine
 # bildirim gitmesi için. EMAIL_HOST veya ILETISIM_BILDIRIM_EPOSTA boşsa
