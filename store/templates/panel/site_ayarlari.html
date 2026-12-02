@@ -1,0 +1,65 @@
+{% extends 'base.html' %}
+
+{% block title %}Site Ayarları - Panel{% endblock %}
+
+{% block content %}
+
+    <section class="section">
+        <div class="container" style="max-width: 760px;">
+            <div class="section-title">
+                <h2>Site Ayarları</h2>
+            </div>
+            <p class="empty-note" style="margin-bottom: 18px;">
+                Buradaki bilgiler kod değiştirmeden sitede hemen güncellenir. Boş bıraktığınız alanlar sitede hiç görünmez.
+            </p>
+
+            <form method="post">
+                {% csrf_token %}
+                {% if form.non_field_errors %}<p class="alert alert-error">{{ form.non_field_errors|striptags }}</p>{% endif %}
+
+                <div class="converter-box ayar-grubu">
+                    <h3>Çalışma Saatleri</h3>
+                    {% include 'panel/_alan.html' with field=form.calisma_saatleri %}
+                </div>
+
+                <div class="converter-box ayar-grubu">
+                    <h3>Tatil / Bayram Kapanışı</h3>
+                    <p class="empty-note">Açıkken sitenin her sayfasının üstünde duyuru şeridi çıkar. Tarih girerseniz sadece o aralıkta görünür.</p>
+                    {% include 'panel/_alan.html' with field=form.tatil_aktif %}
+                    {% include 'panel/_alan.html' with field=form.tatil_mesaji %}
+                    {% include 'panel/_alan.html' with field=form.tatil_baslangic %}
+                    {% include 'panel/_alan.html' with field=form.tatil_bitis %}
+                </div>
+
+                <div class="converter-box ayar-grubu">
+                    <h3>Sosyal Medya</h3>
+                    <p class="empty-note">Hesap adresini tam olarak yapıştırın, ör. https://www.instagram.com/hesapadi</p>
+                    {% include 'panel/_alan.html' with field=form.instagram_url %}
+                    {% include 'panel/_alan.html' with field=form.facebook_url %}
+                    {% include 'panel/_alan.html' with field=form.tiktok_url %}
+                    {% include 'panel/_alan.html' with field=form.youtube_url %}
+                </div>
+
+                <div class="converter-box ayar-grubu">
+                    <h3>Google Yorumları</h3>
+                    <p class="empty-note">Puan ve yorum sayısını Google Haritalar'daki işletme sayfanızdan bakıp yazın. Seçtiğiniz yorumları <a href="{% url 'panel_yorum_list' %}">Müşteri Yorumları</a> sayfasından ekleyin.</p>
+                    {% include 'panel/_alan.html' with field=form.google_puan %}
+                    {% include 'panel/_alan.html' with field=form.google_yorum_sayisi %}
+                    {% include 'panel/_alan.html' with field=form.google_yorum_url %}
+                </div>
+
+                <div class="converter-box ayar-grubu">
+                    <h3>Hakkımızda</h3>
+                    {% include 'panel/_alan.html' with field=form.kurulus_yili %}
+                    {% include 'panel/_alan.html' with field=form.hakkimizda_metni %}
+                </div>
+
+                <div class="panel-actions">
+                    <button type="submit" class="btn">Kaydet</button>
+                    <a href="{% url 'panel_dashboard' %}" class="btn btn-secondary">Vazgeç</a>
+                </div>
+            </form>
+        </div>
+    </section>
+
+{% endblock %}

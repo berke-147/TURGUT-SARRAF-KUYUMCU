@@ -1,0 +1,84 @@
+{% extends 'base.html' %}
+{% load fiyat %}
+
+{% block title %}Hurda Altın ve Altın Bozdurma | Bucak – Turgut Sarraf{% endblock %}
+{% block meta_description %}Bucak'ta hurda altın, bilezik, takı ve sarrafiye altın bozdurma. Güncel alış fiyatları, sizin önünüzde ayar testi ve anında ödeme. Turgut Sarraf Kuyumculuk.{% endblock %}
+
+{% block content %}
+
+    <div class="page-header">
+        <div class="container">
+            <div class="breadcrumb">
+                <a href="{% url 'home' %}">Ana Sayfa</a> / Hurda Altın / Bozdurma
+            </div>
+            <span class="eyebrow">Altın Alıyoruz</span>
+            <h1>Hurda Altın ve Altın Bozdurma</h1>
+        </div>
+    </div>
+
+    <section class="section">
+        <div class="container metin-sayfa">
+            <p class="metin-giris">
+                Elinizdeki bilezik, kolye, yüzük, kırık takı, çeyrek, yarım, tam ve cumhuriyet altınlarını güncel
+                Kapalı Çarşı alış fiyatından alıyoruz. Altınınızın ayarı ve gramı sizin gözünüzün önünde belirlenir,
+                ödemeniz hemen yapılır.
+            </p>
+
+            <h2 class="ara-baslik">Nasıl Bozduruyoruz?</h2>
+            <ol class="adim-listesi">
+                <li><strong>Getirin:</strong> Altınlarınızı, varsa faturası ya da kutusuyla birlikte mağazamıza getirin. Kimlik belgenizi yanınızda bulundurun.</li>
+                <li><strong>Ayar testi:</strong> Ayar, mihenk taşı ve ayar testiyle sizin önünüzde kontrol edilir; damgası okunmayan ya da karışık parçalar ayrıca değerlendirilir.</li>
+                <li><strong>Tartım:</strong> Altınınız hassas terazide tartılır; taş, boncuk gibi altın olmayan kısımlar düşülür.</li>
+                <li><strong>Fiyat ve ödeme:</strong> Gram ve ayara göre günün alış fiyatıyla hesap yapılır, onayınızla ödemeniz nakit ya da havale/EFT ile hemen yapılır.</li>
+            </ol>
+
+            <h2 class="ara-baslik">Bugünkü Alış Fiyatlarımız</h2>
+            {% include '_stale_warning.html' %}
+            {% if kalemler %}
+            <table class="hours-table alis-tablosu">
+                <thead><tr><th>Altın</th><th>Alış (TL)</th></tr></thead>
+                <tbody>
+                    {% for k in kalemler %}
+                    <tr><td>{{ k.name }}</td><td>{{ k.final_buy_price|tl }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% endif %}
+
+            {% if ayar_tablosu %}
+            <h3 class="ara-baslik">Hurda / Takı Altın – Ayara Göre Yaklaşık Gram Alış Fiyatı</h3>
+            <table class="hours-table alis-tablosu">
+                <thead><tr><th>Ayar</th><th>Milyem</th><th>1 gram (TL)</th></tr></thead>
+                <tbody>
+                    {% for satir in ayar_tablosu %}
+                    <tr><td>{{ satir.ayar }} ayar</td><td>{{ satir.milyem }}</td><td>{{ satir.gram_fiyat|tl }}</td></tr>
+                    {% endfor %}
+                </tbody>
+            </table>
+            {% endif %}
+            <p class="product-meta">
+                Fiyatlar bilgilendirme amaçlıdır ve gün içinde değişir. Kesin fiyat, mağazada ayar testi ve tartımdan
+                sonra işlem anındaki kura göre belirlenir. İşçilik ücreti bozdurmada fiyata eklenmez.
+            </p>
+
+            <div class="panel-actions" style="margin: 24px 0 8px;">
+                {% if whatsapp_number %}
+                <a class="btn" href="{% url 'whatsapp_redirect' %}?kaynak=hurda">WhatsApp'tan Randevu Al</a>
+                {% endif %}
+                <a class="btn btn-secondary" href="{% url 'altin_hesaplama' %}">Altınım Kaç TL Eder?</a>
+            </div>
+
+            {% if sorular %}
+            <h2 class="ara-baslik">Sık Sorulanlar</h2>
+            {% for soru in sorular %}
+            <details class="sss-oge">
+                <summary>{{ soru.soru }}</summary>
+                <div class="sss-cevap">{{ soru.cevap|linebreaks }}</div>
+            </details>
+            {% endfor %}
+            <p><a href="{% url 'sss' %}">Tüm sorular &rarr;</a></p>
+            {% endif %}
+        </div>
+    </section>
+
+{% endblock %}

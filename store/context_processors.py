@@ -4,7 +4,26 @@ Her sayfada (base.html içinde) kullanılabilecek SEO/pazarlama ayarlarını
 gerekmez - settings.py'deki değerler otomatik olarak her template'te
 {{ ga4_measurement_id }}, {{ business_name }} gibi hazır gelir.
 """
+import logging
+
 from django.conf import settings
+from django.db import DatabaseError
+
+logger = logging.getLogger(__name__)
+
+
+def _site_ayarlari():
+    """
+    Panelden düzenlenen site ayarları. Veritabanı tablosu henüz yoksa
+    (ör. canlıda migrate çalışmadan kod güncellendiyse) site ÇÖKMEZ,
+    varsayılan değerlerle (kaydedilmemiş boş bir nesneyle) devam eder.
+    """
+    from .models import SiteAyarlari
+    try:
+        return SiteAyarlari.al()
+    except DatabaseError:
+        logger.warning("Site ayarları okunamadı (migrate çalıştırıldı mı?)", exc_info=True)
+        return SiteAyarlari()
 
 
 def seo_settings(request):
@@ -26,4 +45,5 @@ def seo_settings(request):
         'whatsapp_number': getattr(settings, 'WHATSAPP_NUMBER', ''),
         'yasal_metin_tarihi': getattr(settings, 'YASAL_METIN_TARIHI', ''),
         'kvkk_iletisim_eposta': getattr(settings, 'KVKK_ILETISIM_EPOSTA', ''),
+        'site_ayarlari': _site_ayarlari(),
     }

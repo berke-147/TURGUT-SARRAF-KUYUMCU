@@ -66,6 +66,22 @@
                     Fiyat Uyarıları
                     <span>{{ okunmamis_uyari_sayisi }} yeni uyarı</span>
                 </a>
+                <a href="{% url 'panel_ziyaretci_alarm_list' %}">
+                    Ziyaretçi Fiyat Alarmları
+                    <span>{{ haber_bekleyen_alarm_sayisi }} haber bekliyor, {{ bekleyen_alarm_sayisi }} alarm kurulu</span>
+                </a>
+                <a href="{% url 'panel_site_ayarlari' %}">
+                    Site Ayarları
+                    <span>Çalışma saatleri, tatil duyurusu, sosyal medya, Google puanı, Hakkımızda</span>
+                </a>
+                <a href="{% url 'panel_yorum_list' %}">
+                    Müşteri Yorumları
+                    <span>Ana sayfada gösterilen Google yorumları</span>
+                </a>
+                <a href="{% url 'panel_sss_list' %}">
+                    Sıkça Sorulan Sorular
+                    <span>SSS sayfasındaki soru ve cevaplar</span>
+                </a>
                 <a href="{% url 'panel_whatsapp_stats' %}">
                     WhatsApp İstatistikleri
                     <span>{{ whatsapp_toplam }} toplam tıklama</span>

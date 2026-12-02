@@ -18,12 +18,12 @@ from django.views.decorators.http import require_POST
 
 from .forms import (
     PanelLoginForm, ProductForm, NewsForm, FinancialCreateForm, FinancialEditForm,
-    CategoryForm, BlogForm,
+    CategoryForm, BlogForm, SiteAyarlariForm, SSSForm, MusteriYorumuForm,
 )
 from .models import (
     Product, News, FinancialData, Category, ProductImage,
     ProductColorOption, ProductSizeOption, ContactMessage, WhatsAppClick, Blog,
-    PriceAlert,
+    PriceAlert, SiteAyarlari, SSS, MusteriYorumu, FiyatAlarmi,
 )
 from .guvenlik import istemci_ip, sayac, sayac_artir, sayac_sifirla
 from .services import AVAILABLE_SOURCE_ITEMS
@@ -85,6 +85,9 @@ def dashboard(request):
         'kategori_sayisi': Category.objects.count(),
         'okunmamis_mesaj_sayisi': ContactMessage.objects.filter(is_read=False).count(),
         'okunmamis_uyari_sayisi': PriceAlert.objects.filter(is_read=False).count(),
+        'bekleyen_alarm_sayisi': FiyatAlarmi.objects.filter(tetiklendi_at__isnull=True).count(),
+        'haber_bekleyen_alarm_sayisi': FiyatAlarmi.objects.filter(
+            tetiklendi_at__isnull=False, haber_verildi=False).count(),
         'son_uyarilar': PriceAlert.objects.all()[:5],
         'whatsapp_bugun': WhatsAppClick.objects.filter(created_at__date=bugun).count(),
         'whatsapp_toplam': WhatsAppClick.objects.count(),
@@ -328,7 +331,9 @@ def _yeni_gorselleri_kaydet(urun, request):
 
 @panel_required
 def product_list(request):
-    urunler = Product.objects.all().order_by('-created_at')
+    urunler = Product.has_kurunu_toplu_ata(
+        list(Product.objects.select_related('category').prefetch_related('images').order_by('-created_at'))
+    )
     return render(request, 'panel/product_list.html', {'urunler': urunler})
 
 
@@ -592,3 +597,130 @@ def news_delete(request, pk):
         'panel/confirm_delete.html',
         {'nesne': haber, 'iptal_url': 'panel_news_list'},
     )
+
+
+# ---------------------------------------------------------------- SİTE AYARLARI
+
+@panel_required
+def site_ayarlari(request):
+    ayarlar = SiteAyarlari.al()
+    if request.method == 'POST':
+        form = SiteAyarlariForm(request.POST, instance=ayarlar)
+        if form.is_valid():
+            form.save()
+            messages.success(request, 'Site ayarları kaydedildi.')
+            return redirect('panel_site_ayarlari')
+    else:
+        form = SiteAyarlariForm(instance=ayarlar)
+    return render(request, 'panel/site_ayarlari.html', {'form': form})
+
+
+# ---------------------------------------------------------------- BASİT LİSTE/EKLE/DÜZENLE/SİL (SSS, YORUMLAR)
+
+def _basit_liste(request, model, sablon_baglami):
+    return render(request, 'panel/basit_liste.html', {'kayitlar': model.objects.all(), **sablon_baglami})
+
+
+def _basit_form(request, form_sinifi, nesne, baslik, liste_url, mesaj):
+    if request.method == 'POST':
+        form = form_sinifi(request.POST, instance=nesne)
+        if form.is_valid():
+            form.save()
+            messages.success(request, mesaj)
+            return redirect(liste_url)
+    else:
+        form = form_sinifi(instance=nesne)
+    return render(request, 'panel/basit_form.html', {'form': form, 'baslik': baslik, 'liste_url': liste_url})
+
+
+def _basit_sil(request, nesne, liste_url):
+    if request.method == 'POST':
+        nesne.delete()
+        messages.success(request, 'Kayıt silindi.')
+        return redirect(liste_url)
+    return render(request, 'panel/confirm_delete.html', {'nesne': nesne, 'iptal_url': liste_url})
+
+
+@panel_required
+def sss_list(request):
+    return _basit_liste(request, SSS, {
+        'baslik': 'Sıkça Sorulan Sorular',
+        'aciklama': 'Sitedeki SSS sayfasında ve Google arama sonuçlarında (soru-cevap olarak) görünür.',
+        'yeni_url': 'panel_sss_create', 'duzenle_url': 'panel_sss_edit', 'sil_url': 'panel_sss_delete',
+        'site_url': 'sss',
+    })
+
+
+@panel_required
+def sss_create(request):
+    return _basit_form(request, SSSForm, SSS(), 'Yeni Soru', 'panel_sss_list', 'Soru eklendi.')
+
+
+@panel_required
+def sss_edit(request, pk):
+    return _basit_form(request, SSSForm, get_object_or_404(SSS, pk=pk), 'Soruyu Düzenle',
+                       'panel_sss_list', 'Soru güncellendi.')
+
+
+@panel_required
+def sss_delete(request, pk):
+    return _basit_sil(request, get_object_or_404(SSS, pk=pk), 'panel_sss_list')
+
+
+@panel_required
+def yorum_list(request):
+    return _basit_liste(request, MusteriYorumu, {
+        'baslik': 'Müşteri Yorumları',
+        'aciklama': 'Google yorumlarınızdan beğendiklerinizi buraya ekleyin; ana sayfada gösterilir. '
+                    'Google puanı ve yorum bağlantısı "Site Ayarları"ndan girilir.',
+        'yeni_url': 'panel_yorum_create', 'duzenle_url': 'panel_yorum_edit', 'sil_url': 'panel_yorum_delete',
+        'site_url': 'home',
+    })
+
+
+@panel_required
+def yorum_create(request):
+    return _basit_form(request, MusteriYorumuForm, MusteriYorumu(), 'Yeni Yorum', 'panel_yorum_list', 'Yorum eklendi.')
+
+
+@panel_required
+def yorum_edit(request, pk):
+    return _basit_form(request, MusteriYorumuForm, get_object_or_404(MusteriYorumu, pk=pk), 'Yorumu Düzenle',
+                       'panel_yorum_list', 'Yorum güncellendi.')
+
+
+@panel_required
+def yorum_delete(request, pk):
+    return _basit_sil(request, get_object_or_404(MusteriYorumu, pk=pk), 'panel_yorum_list')
+
+
+# ---------------------------------------------------------------- ZİYARETÇİ FİYAT ALARMLARI
+
+@panel_required
+def ziyaretci_alarm_list(request):
+    import urllib.parse
+
+    tetiklenenler = list(FiyatAlarmi.objects.filter(tetiklendi_at__isnull=False).order_by('haber_verildi', '-tetiklendi_at')[:200])
+    for alarm in tetiklenenler:
+        numara = alarm.whatsapp_numarasi
+        alarm.wa_link = (f"https://wa.me/{numara}?text={urllib.parse.quote(alarm.bildirim_metni())}"
+                         if numara else '')
+    context = {
+        'tetiklenenler': tetiklenenler,
+        'bekleyenler': FiyatAlarmi.objects.filter(tetiklendi_at__isnull=True)[:200],
+    }
+    return render(request, 'panel/ziyaretci_alarm_list.html', context)
+
+
+@panel_required
+@require_POST
+def ziyaretci_alarm_haber_verildi(request, pk):
+    alarm = get_object_or_404(FiyatAlarmi, pk=pk)
+    alarm.haber_verildi = True
+    alarm.save(update_fields=['haber_verildi'])
+    return redirect('panel_ziyaretci_alarm_list')
+
+
+@panel_required
+def ziyaretci_alarm_delete(request, pk):
+    return _basit_sil(request, get_object_or_404(FiyatAlarmi, pk=pk), 'panel_ziyaretci_alarm_list')

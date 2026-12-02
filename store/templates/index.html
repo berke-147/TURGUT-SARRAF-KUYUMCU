@@ -1,9 +1,10 @@
 {% extends 'base.html' %}
+{% load gorsel %}
 {% load fiyat %}
 {% load static %}
 
-{% block title %}Turgut Sarraf{% endblock %}
-{% block meta_description %}Turgut Sarraf Kuyumculuk anasayfası: anlık altın fiyatları, vitrin ürünleri ve son dakika piyasa haberleri.{% endblock %}
+{% block title %}Bucak Altın Fiyatları ve Kuyumcu | Turgut Sarraf Kuyumculuk{% endblock %}
+{% block meta_description %}Bucak ve Burdur'da güncel gram, çeyrek, yarım, tam ve cumhuriyet altın fiyatları anlık takipte. Turgut Sarraf Kuyumculuk: altın alım satım, bozdurma ve özel tasarım takılar.{% endblock %}
 
 {% block content %}
 
@@ -70,8 +71,8 @@
         <div class="container">
             <div class="section-title">
                 <div>
-                    <span class="eyebrow">Anlık</span>
-                    <h2>Piyasa Durumu</h2>
+                    <span class="eyebrow">Anlık Piyasa Durumu</span>
+                    <h1 class="ana-baslik">Bucak Güncel Altın Fiyatları</h1>
                 </div>
                 <span class="rate-updated-note" id="rate-updated-note">Canlı</span>
             </div>
@@ -102,6 +103,25 @@
         </div>
     </section>
 
+    <section class="section section--sikisik">
+        <div class="container">
+            <div class="hizmet-grid">
+                <a class="hizmet-kart" href="{% url 'altin_hesaplama' %}">
+                    <strong>Altın Hesaplama</strong>
+                    <span>Elinizdeki çeyrek, bilezik ve gram altın bugün kaç TL eder?</span>
+                </a>
+                <a class="hizmet-kart" href="{% url 'hurda_altin' %}">
+                    <strong>Altın Bozdurma</strong>
+                    <span>Hurda ve takı altınlarınızı güncel alış fiyatından alıyoruz.</span>
+                </a>
+                <a class="hizmet-kart" href="{% url 'fiyat_alarmi' %}">
+                    <strong>Fiyat Alarmı</strong>
+                    <span>Altın istediğiniz fiyata gelince size haber verelim.</span>
+                </a>
+            </div>
+        </div>
+    </section>
+
     <section class="section" id="vitrin">
         <div class="container">
             <div class="section-title">
@@ -116,7 +136,7 @@
                 <a class="product-card" href="{% url 'product_detail' urun.slug %}">
                     <div class="product-thumb">
                         {% if urun.kapak_gorseli %}
-                        <img src="{{ urun.kapak_gorseli.url }}" alt="{{ urun.name }}">
+                        {% kucuk_img urun.kapak_gorseli 600 urun.name %}
                         {% else %}
                         <span class="placeholder">Görsel yok</span>
                         {% endif %}
@@ -156,7 +176,7 @@
                 <a class="news-card" href="{% url 'news_detail' haber.slug %}">
                     {% if haber.image %}
                     <div class="news-thumb">
-                        <img src="{{ haber.image.url }}" alt="{{ haber.title }}">
+                        {% kucuk_img haber.image 800 haber.title %}
                     </div>
                     {% endif %}
                     <div class="news-body">
@@ -188,7 +208,7 @@
                 <a class="news-card" href="{% url 'blog_detail' yazi.slug %}">
                     {% if yazi.cover_image %}
                     <div class="news-thumb">
-                        <img src="{{ yazi.cover_image.url }}" alt="{{ yazi.title }}">
+                        {% kucuk_img yazi.cover_image 800 yazi.title %}
                     </div>
                     {% endif %}
                     <div class="news-body">
@@ -203,6 +223,36 @@
             </div>
         </div>
     </section>
+
+    {% if yorumlar or site_ayarlari.google_puan %}
+    <section class="section" id="yorumlar">
+        <div class="container">
+            <div class="section-title">
+                <div>
+                    <span class="eyebrow">Müşterilerimiz Ne Diyor?</span>
+                    <h2>Google Yorumları</h2>
+                </div>
+                {% if site_ayarlari.google_yorum_url %}<a href="{{ site_ayarlari.google_yorum_url }}" target="_blank" rel="noopener">Tüm yorumlar &rarr;</a>{% endif %}
+            </div>
+            {% if site_ayarlari.google_puan %}
+            <p class="google-puan">
+                <span class="google-puan-deger">{{ site_ayarlari.google_puan }}</span>
+                <span class="yildiz" aria-hidden="true">★★★★★</span>
+                <span>Google'da {% if site_ayarlari.google_yorum_sayisi %}{{ site_ayarlari.google_yorum_sayisi }} yorumla {% endif %}5 üzerinden {{ site_ayarlari.google_puan }} puan</span>
+            </p>
+            {% endif %}
+            <div class="yorum-grid">
+                {% for yorum in yorumlar %}
+                <figure class="yorum-kart">
+                    <span class="yildiz" aria-label="5 üzerinden {{ yorum.puan }} yıldız">{{ yorum.yildizlar }}</span>
+                    <blockquote>{{ yorum.metin|linebreaksbr }}</blockquote>
+                    <figcaption>{{ yorum.ad }}{% if yorum.tarih %} &middot; {{ yorum.tarih|date:"F Y" }}{% endif %}</figcaption>
+                </figure>
+                {% endfor %}
+            </div>
+        </div>
+    </section>
+    {% endif %}
 
 {% endblock %}
 

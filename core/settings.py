@@ -254,8 +254,14 @@ if not DEBUG:
     SECURE_SSL_REDIRECT = True
     SESSION_COOKIE_SECURE = True
     CSRF_COOKIE_SECURE = True
-    SECURE_HSTS_SECONDS = 31536000
-    SECURE_HSTS_INCLUDE_SUBDOMAINS = True
-    SECURE_HSTS_PRELOAD = True
+    # HSTS: tarayıcıya "bu siteye hep HTTPS ile gel" der. Alt alan adlarını
+    # kapsama (INCLUDE_SUBDOMAINS) ve tarayıcıların ön yükleme listesine
+    # girme (PRELOAD) varsayılan olarak KAPALI: bir alt alan adında
+    # (ör. mail., cpanel., webmail.) HTTPS yoksa o adres açılmaz olur ve
+    # bunu geri almak aylar sürer. Tüm alt alan adlarının HTTPS olduğundan
+    # eminsen .env / cPanel ortam değişkenlerinden açabilirsin.
+    SECURE_HSTS_SECONDS = config('SECURE_HSTS_SECONDS', default=31536000, cast=int)
+    SECURE_HSTS_INCLUDE_SUBDOMAINS = config('SECURE_HSTS_INCLUDE_SUBDOMAINS', default=False, cast=bool)
+    SECURE_HSTS_PRELOAD = config('SECURE_HSTS_PRELOAD', default=False, cast=bool)
     SECURE_CONTENT_TYPE_NOSNIFF = True
     X_FRAME_OPTIONS = 'DENY'
