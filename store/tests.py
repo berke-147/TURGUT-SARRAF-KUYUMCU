@@ -2,7 +2,8 @@ import datetime
 import decimal
 from unittest import mock
 
-from django.test import TestCase
+from django.core.cache import cache as _cache
+from django.test import TestCase, override_settings
 from django.urls import reverse
 from django.utils import timezone
 
@@ -185,7 +186,13 @@ class YasalSayfaTests(TestCase):
 
     def test_iletisim_formu_kvkk_onayi_zorunlu(self):
         from .models import ContactMessage
-        veri = {"name": "Ali", "phone": "05550000000", "email": "", "message": "Merhaba"}
+        from django.core import signing
+        _cache.clear()
+        with mock.patch("django.core.signing.time.time",
+                        return_value=timezone.now().timestamp() - 10):
+            imza = signing.TimestampSigner(salt="iletisim").sign("form")
+        veri = {"name": "Ali", "phone": "05550000000", "email": "", "message": "Merhaba",
+                "form_zamani": imza}
         yanit = self.client.post(reverse("contact"), veri)
         self.assertEqual(yanit.status_code, 200)
         self.assertContains(yanit, "KVKK Aydınlatma Metni&#x27;ni onaylamalısınız")
@@ -196,7 +203,6 @@ class YasalSayfaTests(TestCase):
         self.assertTrue(ContactMessage.objects.get().kvkk_onayi)
 
     def test_analytics_onaysiz_yuklenmez(self):
-        from django.test import override_settings
         with override_settings(GA4_MEASUREMENT_ID="G-TEST123"):
             html = self.client.get(reverse("home")).content.decode()
         # gtag scripti sayfaya doğrudan konmaz, sadece onay sonrası JS ile eklenir
@@ -207,3 +213,124 @@ class YasalSayfaTests(TestCase):
     def test_analytics_yoksa_banner_yok(self):
         html = self.client.get(reverse("home")).content.decode()
         self.assertNotIn('id="cerez-banner"', html)
+
+
+
+class GuvenlikTests(TestCase):
+    def setUp(self):
+        _cache.clear()
+
+    def tearDown(self):
+        _cache.clear()
+
+    def test_panel_girisi_5_hatali_denemeden_sonra_kilitlenir(self):
+        from django.contrib.auth.models import User
+        User.objects.create_user("patron", password="DogruSifre.123", is_staff=True)
+        url = reverse("panel_login")
+        for _ in range(5):
+            self.client.post(url, {"username": "patron", "password": "yanlis"})
+        # Doğru şifre bile artık kabul edilmez
+        yanit = self.client.post(url, {"username": "patron", "password": "DogruSifre.123"})
+        self.assertEqual(yanit.status_code, 429)
+        self.assertContains(yanit, "giriş 15 dakika kilitlendi", status_code=429)
+
+    def test_basarili_giris_sayaci_sifirlar(self):
+        from django.contrib.auth.models import User
+        User.objects.create_user("patron", password="DogruSifre.123", is_staff=True)
+        url = reverse("panel_login")
+        for _ in range(3):
+            self.client.post(url, {"username": "patron", "password": "yanlis"})
+        yanit = self.client.post(url, {"username": "patron", "password": "DogruSifre.123"})
+        self.assertRedirects(yanit, reverse("panel_dashboard"))
+
+    def _form_verisi(self, saniye_once=10):
+        from django.core import signing
+        with mock.patch("django.core.signing.time.time",
+                        return_value=timezone.now().timestamp() - saniye_once):
+            imza = signing.TimestampSigner(salt="iletisim").sign("form")
+        return {"name": "Ayşe", "phone": "05551112233", "email": "", "message": "Bilezik soracaktım",
+                "kvkk_onayi": "on", "form_zamani": imza, "website": ""}
+
+    def test_normal_mesaj_kaydedilir(self):
+        from .models import ContactMessage
+        yanit = self.client.post(reverse("contact"), self._form_verisi())
+        self.assertEqual(yanit.status_code, 302)
+        self.assertEqual(ContactMessage.objects.count(), 1)
+
+    def test_bal_kupu_dolu_bot_mesaji_kaydedilmez(self):
+        from .models import ContactMessage
+        veri = {**self._form_verisi(), "website": "http://spam.example"}
+        yanit = self.client.post(reverse("contact"), veri)
+        self.assertEqual(yanit.status_code, 302)  # bota başarı gibi görünür
+        self.assertEqual(ContactMessage.objects.count(), 0)
+
+    def test_cok_hizli_ya_da_imzasiz_form_kaydedilmez(self):
+        from .models import ContactMessage
+        self.client.post(reverse("contact"), self._form_verisi(saniye_once=0))
+        self.client.post(reverse("contact"), {**self._form_verisi(), "form_zamani": "sahte"})
+        self.assertEqual(ContactMessage.objects.count(), 0)
+
+    def test_saatte_5_mesaj_siniri(self):
+        from .models import ContactMessage
+        for _ in range(6):
+            yanit = self.client.post(reverse("contact"), self._form_verisi())
+        self.assertEqual(ContactMessage.objects.count(), 5)
+        self.assertContains(yanit, "çok fazla mesaj")
+
+    @override_settings(ILETISIM_BILDIRIM_EPOSTA="patron@example.com", EMAIL_HOST="smtp.example.com",
+                       EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_mesaj_gelince_eposta_bildirimi(self):
+        from django.core import mail
+        self.client.post(reverse("contact"), self._form_verisi())
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("Ayşe", mail.outbox[0].subject)
+
+
+class SayfaTests(TestCase):
+    def setUp(self):
+        _cache.clear()
+
+    def test_haberler_listesi_ve_sayfalama(self):
+        from .models import News
+        for i in range(15):
+            News.objects.create(title=f"Haber {i}", content="içerik")
+        ilk = self.client.get(reverse("news_list"))
+        self.assertEqual(ilk.status_code, 200)
+        self.assertEqual(len(ilk.context["haberler"]), 12)
+        self.assertContains(ilk, "sayfa=2")
+        ikinci = self.client.get(reverse("news_list") + "?sayfa=2")
+        self.assertEqual(len(ikinci.context["haberler"]), 3)
+        # geçersiz sayfa hata vermez
+        self.assertEqual(self.client.get(reverse("news_list") + "?sayfa=abc").status_code, 200)
+
+    def test_urun_sayfalama_filtreyi_korur(self):
+        from .models import Product
+        FinancialData.objects.create(code="HAS", name="Has", sell_price=D("6000"))
+        for i in range(30):
+            Product.objects.create(name=f"Yüzük {i}", weight_gram=D("2"), purity=22)
+        yanit = self.client.get(reverse("product_list") + "?ayar=22")
+        self.assertEqual(len(yanit.context["urunler"]), 24)
+        self.assertContains(yanit, "30 ürün bulundu")
+        self.assertContains(yanit, "?ayar=22&amp;sayfa=2")
+
+    @override_settings(DEBUG=False, ALLOWED_HOSTS=["testserver"])
+    def test_ozel_404(self):
+        yanit = self.client.get("/olmayan-bir-sayfa/")
+        self.assertEqual(yanit.status_code, 404)
+        self.assertContains(yanit, "Aradığınız sayfa bulunamadı", status_code=404)
+
+    def test_500_sablonu_bagimsiz_render_olur(self):
+        from django.template.loader import render_to_string
+        html = render_to_string("500.html")
+        self.assertIn("Geçici bir sorun oluştu", html)
+
+    def test_kur_apisi_onbellekli(self):
+        FinancialData.objects.create(code="HAS", name="Has", sell_price=D("6000"))
+        self.client.get(reverse("rates_api"))
+        with self.assertNumQueries(0):
+            self.client.get(reverse("rates_api"))
+
+    def test_robots_api_ve_whatsapp_engelli(self):
+        metin = self.client.get("/robots.txt").content.decode()
+        self.assertIn("Disallow: /api/", metin)
+        self.assertIn("Disallow: /whatsapp/", metin)

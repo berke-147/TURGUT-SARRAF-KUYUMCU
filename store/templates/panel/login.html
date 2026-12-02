@@ -11,7 +11,9 @@
             </div>
 
             <div class="converter-box">
-                {% if form.errors %}
+                {% if kilitli %}
+                <p class="alert alert-error">Çok fazla hatalı deneme yapıldı. Güvenlik için giriş 15 dakika kilitlendi, lütfen sonra tekrar deneyin.</p>
+                {% elif form.errors %}
                 <p class="alert alert-error">Kullanıcı adı veya şifre hatalı.</p>
                 {% endif %}
 

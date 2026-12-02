@@ -25,7 +25,13 @@ from .models import (
     ProductColorOption, ProductSizeOption, ContactMessage, WhatsAppClick, Blog,
     PriceAlert,
 )
+from .guvenlik import istemci_ip, sayac, sayac_artir, sayac_sifirla
 from .services import AVAILABLE_SOURCE_ITEMS
+
+# Panel girişi kaba kuvvet koruması: aynı IP'den 15 dakika içinde 5 hatalı
+# denemeden sonra giriş geçici olarak kilitlenir.
+GIRIS_DENEME_SINIRI = 5
+GIRIS_KILIT_SURESI = 15 * 60  # saniye
 
 # Sadece aktif + staff (personel) kullanıcılar panele girebilir.
 # Giriş yapmamış/izni olmayan biri panel sayfalarından birine gitmeye
@@ -37,6 +43,28 @@ class PanelLoginView(LoginView):
     template_name = 'panel/login.html'
     form_class = PanelLoginForm
     redirect_authenticated_user = True
+
+    def _anahtar(self):
+        return f"panel-giris:{istemci_ip(self.request)}"
+
+    def _kilitli_mi(self):
+        return sayac(self._anahtar()) >= GIRIS_DENEME_SINIRI
+
+    def post(self, request, *args, **kwargs):
+        if self._kilitli_mi():
+            form = self.get_form()
+            yanit = self.render_to_response(self.get_context_data(form=form, kilitli=True))
+            yanit.status_code = 429
+            return yanit
+        return super().post(request, *args, **kwargs)
+
+    def form_invalid(self, form):
+        sayac_artir(self._anahtar(), GIRIS_KILIT_SURESI)
+        return super().form_invalid(form)
+
+    def form_valid(self, form):
+        sayac_sifirla(self._anahtar())
+        return super().form_valid(form)
 
     def get_success_url(self):
         return reverse('panel_dashboard')

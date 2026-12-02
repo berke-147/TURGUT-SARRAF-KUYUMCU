@@ -6,7 +6,7 @@
  *    Aralık düğmeleri (1 gün / 1 hafta / 2 hafta / 1 ay) grafiği yeniden yükler.
  */
 (function () {
-  var REFRESH_MS = 3000;
+  var REFRESH_MS = 5000;
 
   document.addEventListener('DOMContentLoaded', function () {
     var kok = document.getElementById('market-detail');
@@ -68,8 +68,7 @@
         .catch(function (err) { console.error('Canlı veri alınamadı:', err); });
     }
 
-    canliTazele();
-    setInterval(canliTazele, REFRESH_MS);
+    window.turgutPeriyodikCalistir(canliTazele, REFRESH_MS);
 
     // --- Grafik ---
     var tuval = document.getElementById('detail-chart');

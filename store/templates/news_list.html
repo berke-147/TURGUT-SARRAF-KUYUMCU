@@ -1,0 +1,43 @@
+{% extends 'base.html' %}
+
+{% block title %}Piyasa Haberleri | Turgut Sarraf{% endblock %}
+{% block meta_description %}Altın piyasasından son dakika haberleri ve piyasa notları - Turgut Sarraf Kuyumculuk.{% endblock %}
+
+{% block content %}
+
+    <div class="page-header">
+        <div class="container">
+            <div class="breadcrumb">
+                <a href="{% url 'home' %}">Ana Sayfa</a> / Haberler
+            </div>
+            <span class="eyebrow">Piyasadan</span>
+            <h1>Haberler</h1>
+        </div>
+    </div>
+
+    <section class="section">
+        <div class="container">
+            <div class="news-grid">
+                {% for haber in haberler %}
+                <a class="news-card" href="{% url 'news_detail' haber.slug %}">
+                    {% if haber.image %}
+                    <div class="news-thumb">
+                        <img src="{{ haber.image.url }}" alt="{{ haber.title }}" loading="lazy">
+                    </div>
+                    {% endif %}
+                    <div class="news-body">
+                        <span class="news-category">{{ haber.get_category_display }}</span>
+                        <h3>{{ haber.title }}</h3>
+                        <p class="news-excerpt">{{ haber.content|truncatewords:24 }}</p>
+                        <span class="news-date">{{ haber.created_at|date:"d.m.Y" }}</span>
+                    </div>
+                </a>
+                {% empty %}
+                <p class="empty-note">Henüz haber eklenmedi.</p>
+                {% endfor %}
+            </div>
+            {% include '_sayfalama.html' with sayfa=haberler %}
+        </div>
+    </section>
+
+{% endblock %}

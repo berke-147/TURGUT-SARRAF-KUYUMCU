@@ -11,6 +11,7 @@ db.sqlite3
 media/
 staticfiles/
 logs/
+cache/
 
 # Gizli bilgiler
 .env

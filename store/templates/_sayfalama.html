@@ -1,0 +1,23 @@
+{% comment %}
+Sayfa numaraları. Kullanım:
+  {% include '_sayfalama.html' with sayfa=urunler %}
+View tarafında sayfala() ile üretilen Page nesnesi ve sayfa_sorgusu (diğer
+GET parametreleri, ör. filtreler) gerekir.
+{% endcomment %}
+{% if sayfa.has_other_pages %}
+<nav class="sayfalama" aria-label="Sayfalar">
+    {% if sayfa.has_previous %}
+    <a href="?{% if sayfa_sorgusu %}{{ sayfa_sorgusu }}&amp;{% endif %}sayfa={{ sayfa.previous_page_number }}" rel="prev">&larr; Önceki</a>
+    {% endif %}
+    {% for no in sayfa.paginator.page_range %}
+        {% if no == sayfa.number %}
+        <span class="aktif" aria-current="page">{{ no }}</span>
+        {% elif no > sayfa.number|add:'-3' and no < sayfa.number|add:'3' %}
+        <a href="?{% if sayfa_sorgusu %}{{ sayfa_sorgusu }}&amp;{% endif %}sayfa={{ no }}">{{ no }}</a>
+        {% endif %}
+    {% endfor %}
+    {% if sayfa.has_next %}
+    <a href="?{% if sayfa_sorgusu %}{{ sayfa_sorgusu }}&amp;{% endif %}sayfa={{ sayfa.next_page_number }}" rel="next">Sonraki &rarr;</a>
+    {% endif %}
+</nav>
+{% endif %}

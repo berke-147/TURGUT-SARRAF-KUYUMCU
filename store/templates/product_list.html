@@ -91,7 +91,7 @@
 
                 <div>
                     <div class="products-toolbar">
-                        <span class="products-count">{{ urunler|length }} ürün bulundu</span>
+                        <span class="products-count">{{ toplam_urun }} ürün bulundu</span>
                     </div>
 
                     <div class="product-grid">
@@ -124,6 +124,7 @@
                         <p class="empty-note">Bu filtrelere uyan ürün bulunamadı.</p>
                         {% endfor %}
                     </div>
+                    {% include '_sayfalama.html' with sayfa=urunler %}
                 </div>
 
             </div>

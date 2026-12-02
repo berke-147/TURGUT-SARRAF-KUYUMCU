@@ -2807,3 +2807,50 @@ select.panel-input {
   color: var(--cream);
   border: 1px solid var(--gold-light);
 }
+
+/* İletişim formu spam tuzağı: gerçek ziyaretçiye görünmez */
+.iletisim-bal {
+  position: absolute;
+  left: -10000px;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+}
+
+/* Sayfalama (ürünler, blog, haberler) */
+.sayfalama {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 8px;
+  margin-top: 32px;
+}
+.sayfalama a,
+.sayfalama span {
+  min-width: 40px;
+  padding: 8px 12px;
+  text-align: center;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  font-size: .9rem;
+}
+.sayfalama .aktif {
+  background: var(--navy);
+  border-color: var(--navy);
+  color: var(--cream);
+}
+
+/* 404 sayfası */
+.hata-sayfasi {
+  max-width: 640px;
+  text-align: center;
+  padding-top: 40px;
+  padding-bottom: 40px;
+}
+.hata-linkler {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  gap: 10px;
+  margin-top: 24px;
+}
