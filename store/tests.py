@@ -57,6 +57,31 @@ class CanlidovizParserTests(TestCase):
         self.assertEqual(sonuc["GUMUS"][2], yerel(2026, 12, 2, 15, 23, 7))
         self.assertEqual(sonuc["ONSUSD"][2], sonuc["HAS"][2])
 
+    def test_kaynagin_onceki_kapanisi_okunur(self):
+        sonuc = services.parse_source_html(ORNEK_HTML, simdi=SIMDI)
+        self.assertEqual(sonuc["HAS"][3], D("6046.11"))
+        self.assertEqual(sonuc["ATA"][3], D("40528.00"))
+        self.assertEqual(sonuc["GUMUS"][3], D("76.9380"))
+        self.assertEqual(sonuc["ONSUSD"][3], D("3610.39"))
+
+    def test_degisim_kaynaktaki_yuzdeyle_ayni(self):
+        # Eski kaynaktan kalmış yanlış "dünkü fiyat" (ekran görüntüsündeki
+        # gümüş +%10, cumhuriyet +%7 sorunu) kaynağın kapanışıyla ezilmeli.
+        FinancialData.objects.create(code="GUMUS", name="Gram Gümüş", sell_price=D("71.9"),
+                                     previous_sell_price=D("71.9"))
+        FinancialData.objects.create(code="CUMHURIYET", name="Cumhuriyet Altını",
+                                     sell_price=D("39755"), previous_sell_price=D("39755"))
+        FinancialData.objects.create(code="CEYREK", name="Çeyrek Altın")
+        with mock.patch.object(services, "fetch_source_prices",
+                               return_value=services.parse_source_html(ORNEK_HTML, simdi=SIMDI)), \
+                mock.patch.object(services, "fetch_fx_rates", return_value={"USD": D("50")}):
+            services.update_all_rates(log=lambda *_: None)
+        # canlidoviz'de: gümüş %1,54 ; ata %0,40 ; çeyrek %-0,21 ; has %0,40
+        self.assertEqual(FinancialData.objects.get(code="GUMUS").change_percent, D("1.54"))
+        self.assertEqual(FinancialData.objects.get(code="CUMHURIYET").change_percent, D("0.40"))
+        self.assertEqual(FinancialData.objects.get(code="CEYREK").change_percent, D("-0.21"))
+        self.assertEqual(FinancialData.objects.get(code="HAS").change_percent, D("0.40"))
+
     def test_gece_yarisi_sonrasi_dunku_saat(self):
         gece = yerel(2026, 12, 3, 0, 1, 0)
         self.assertEqual(services._parse_source_time("23:59:50", gece), yerel(2026, 12, 2, 23, 59, 50))
