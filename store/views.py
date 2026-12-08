@@ -9,9 +9,12 @@ from django.http import HttpResponse, HttpResponseRedirect, JsonResponse
 from django.shortcuts import render, redirect, get_object_or_404
 from django.utils import timezone
 
-from .forms import ContactMessageForm
+from .forms import ContactMessageForm, FiyatAlarmiForm
 from .guvenlik import istemci_ip, sayac, sayac_artir
-from .models import FinancialData, Product, News, Category, WhatsAppClick, Blog, RateSnapshot
+from .models import (
+    FinancialData, Product, News, Category, WhatsAppClick, Blog, RateSnapshot,
+    SSS, MusteriYorumu, FiyatAlarmi,
+)
 
 # Ana sayfadaki kısaltılmış "öne çıkanlar" bandı — tam liste /piyasa-durumu/ sayfasında.
 # Sıra dükkan sahibinin isteği: 24 ayar, 22 ayar (bilezik), çeyrek, cumhuriyet.
@@ -137,7 +140,9 @@ def home_page(request):
     altin_verileri = get_ordered_rates(HOME_HIGHLIGHTS)
 
     # Vitrine koyulacak ürünleri çekelim (Yayında olanlar)
-    vitrin_urunleri = Product.objects.filter(is_active=True).order_by('-created_at')[:4]
+    vitrin_urunleri = Product.has_kurunu_toplu_ata(
+        list(Product.objects.filter(is_active=True).prefetch_related('images').order_by('-created_at')[:4])
+    )
 
     # Son dakika haberlerini çekelim
     haberler = News.objects.filter(is_published=True).order_by('-created_at')[:3]
@@ -150,6 +155,7 @@ def home_page(request):
         'vitrin_urunleri': vitrin_urunleri,
         'haberler': haberler,
         'blog_yazilari': blog_yazilari,
+        'yorumlar': MusteriYorumu.objects.filter(yayinda=True)[:6],
         **kur_durumu(),
     }
 
@@ -287,7 +293,7 @@ def product_list(request):
     # (veritabanı sorgusuyla değil - hesapla_fiyat bir property).
     fiyat_min = request.GET.get('fiyat_min', '').strip()
     fiyat_max = request.GET.get('fiyat_max', '').strip()
-    urunler = list(urunler)
+    urunler = Product.has_kurunu_toplu_ata(list(urunler))
     if fiyat_min:
         try:
             fmin = float(fiyat_min)
@@ -324,10 +330,16 @@ def product_list(request):
 
 
 def product_detail(request, slug):
-    urun = get_object_or_404(Product, slug=slug, is_active=True)
+    urun = get_object_or_404(
+        Product.objects.select_related('category').prefetch_related('images', 'renk_secenekleri', 'olcu_secenekleri'),
+        slug=slug, is_active=True,
+    )
 
     context = {
         'urun': urun,
+        'gorseller': list(urun.images.all()),
+        'renkler': list(urun.renk_secenekleri.all()),
+        'olculer': list(urun.olcu_secenekleri.all()),
     }
     return render(request, 'product_detail.html', context)
 
@@ -397,6 +409,30 @@ def contact_page(request):
     return render(request, 'contact.html', context)
 
 
+def whatsapp_mesaji(kaynak, urun=None, renk='', olcu=''):
+    """WhatsApp'ta hazır gelecek mesaj metni (ürün, seçilen renk/ölçü ve işlem türüne göre)."""
+    # Ziyaretçiden gelen metin kısa tutulur; wa.me bağlantısını şişirmesin.
+    renk, olcu = renk.strip()[:30], olcu.strip()[:15]
+    if kaynak == 'hurda':
+        return "Merhaba, elimdeki altınları bozdurmak / hurda altın satmak için bilgi ve randevu almak istiyorum."
+    if not urun:
+        return "Merhaba, bilgi almak istiyorum."
+
+    ayrinti = []
+    if urun.sku:
+        ayrinti.append(f"Stok kodu: {urun.sku}")
+    if renk:
+        ayrinti.append(f"Renk: {renk}")
+    if olcu:
+        ayrinti.append(f"Ölçü: {olcu}")
+    ek = f" ({', '.join(ayrinti)})" if ayrinti else ""
+
+    if kaynak == 'ayirt':
+        return (f"Merhaba, {urun.name}{ek} ürününü mağazanızda görmek için ayırtmak istiyorum. "
+                f"Uygun olduğunuz bir gün ve saat söyleyebilir misiniz?")
+    return f"Merhaba, {urun.name}{ek} ürünü hakkında bilgi almak istiyorum."
+
+
 def whatsapp_redirect(request):
     """
     Sitedeki her WhatsApp butonu buraya yönlenir - önce tıklamayı
@@ -410,8 +446,8 @@ def whatsapp_redirect(request):
         kaynak = 'genel'
 
     urun = None
-    urun_pk = request.GET.get('urun')
-    if urun_pk:
+    urun_pk = request.GET.get('urun', '')
+    if urun_pk.isdigit():
         urun = Product.objects.filter(pk=urun_pk).first()
 
     WhatsAppClick.objects.create(source=kaynak, product=urun)
@@ -420,11 +456,7 @@ def whatsapp_redirect(request):
     if not numara:
         return HttpResponse("WhatsApp numarası ayarlanmamış.", status=503)
 
-    if urun:
-        mesaj = f"Merhaba, {urun.name} ürünü hakkında bilgi almak istiyorum."
-    else:
-        mesaj = "Merhaba, bilgi almak istiyorum."
-
+    mesaj = whatsapp_mesaji(kaynak, urun, renk=request.GET.get('renk', ''), olcu=request.GET.get('olcu', ''))
     wa_url = f"https://wa.me/{numara}?text={urllib.parse.quote(mesaj)}"
     return HttpResponseRedirect(wa_url)
 
@@ -494,3 +526,91 @@ def robots_txt(request):
         f"Sitemap: {site_domain}/sitemap.xml",
     ]
     return HttpResponse("\n".join(satirlar), content_type="text/plain")
+
+
+# ---------------------------------------------------------------- YENİ SAYFALAR
+
+def hakkimizda_page(request):
+    return render(request, 'hakkimizda.html')
+
+
+def sss_page(request):
+    sorular = SSS.objects.filter(yayinda=True)
+    return render(request, 'sss.html', {'sorular': sorular})
+
+
+def _alis_fiyatlari():
+    """Hurda/bozdurma sayfasındaki 'bugün ne kadar alıyoruz' tablosu için kalemler."""
+    return [k for k in get_visible_rates() if k.final_buy_price > 0]
+
+
+def hurda_altin_page(request):
+    kalemler = _alis_fiyatlari()
+    has = next((k for k in kalemler if k.code == 'HAS'), None)
+    ayarlar = []
+    if has:
+        import decimal as _dec
+        for ayar, milyem in [(24, '0.995'), (22, '0.916'), (18, '0.750'), (14, '0.585'), (8, '0.333')]:
+            ayarlar.append({
+                'ayar': ayar,
+                'milyem': milyem,
+                'gram_fiyat': round(has.final_buy_price * _dec.Decimal(milyem), 2),
+            })
+    context = {
+        'kalemler': kalemler,
+        'ayar_tablosu': ayarlar,
+        'sorular': SSS.objects.filter(yayinda=True, soru__icontains='bozdur')[:4],
+        **kur_durumu(),
+    }
+    return render(request, 'hurda_altin.html', context)
+
+
+def altin_hesaplama_page(request):
+    """
+    Sepet hesaplayıcısı: "3 çeyrek + 20 gr 22 ayar bilezik kaç TL eder?"
+    Hesap tarayıcıda yapılır (static/js/altin-hesaplama.js); fiyatlar
+    sayfaya gömülür ve /api/kurlar/ üzerinden canlı güncellenir.
+    """
+    kalemler = list(get_visible_rates())
+    has = next((k for k in kalemler if k.code == 'HAS'), None)
+    context = {
+        'kalemler': kalemler,
+        'has': has,
+        **kur_durumu(),
+    }
+    return render(request, 'altin_hesaplama.html', context)
+
+
+# Aynı IP'den saatte en fazla bu kadar alarm kurulabilir.
+ALARM_SAATLIK_SINIR = 5
+
+
+def fiyat_alarmi_page(request):
+    kalemler = list(get_visible_rates())
+    secili = request.GET.get('kalem', '').upper()
+    if request.method == 'POST':
+        form = FiyatAlarmiForm(request.POST, kalemler=kalemler)
+        tamam_adresi = f"{request.path}?kuruldu=1"
+        if form.bot_mu():
+            logger.info("Fiyat alarmı formunda spam engellendi (%s)", istemci_ip(request))
+            return redirect(tamam_adresi)
+        sinir_anahtari = f"alarm:{istemci_ip(request)}"
+        if sayac(sinir_anahtari) >= ALARM_SAATLIK_SINIR:
+            form.add_error(None, "Kısa sürede çok fazla alarm kuruldu. Lütfen daha sonra tekrar deneyin.")
+        elif form.is_valid():
+            form.save()
+            sayac_artir(sinir_anahtari, 60 * 60)
+            return redirect(tamam_adresi)
+    else:
+        baslangic = {'yon': 'alti'}
+        if secili in {k.code for k in kalemler}:
+            baslangic['code'] = secili
+        form = FiyatAlarmiForm(initial=baslangic, kalemler=kalemler)
+
+    context = {
+        'form': form,
+        'kalemler': kalemler,
+        'kuruldu': request.GET.get('kuruldu') == '1',
+        'eposta_acik': bool(getattr(settings, 'EMAIL_HOST', '')),
+    }
+    return render(request, 'fiyat_alarmi.html', context)

@@ -209,11 +209,15 @@ class Product(models.Model):
     )
 
     is_active = models.BooleanField(default=True, verbose_name="Yayında mı?")
+    # Google ürün şemasında "stokta var/yok" bilgisi için. Kapalıysa ürün
+    # sitede görünmeye devam eder ama "Stokta yok, sipariş üzerine" yazar.
+    in_stock = models.BooleanField(default=True, verbose_name="Stokta Var")
     created_at = models.DateTimeField(auto_now_add=True)
 
     class Meta:
         verbose_name = "Ürün"
         verbose_name_plural = "Ürünler"
+        ordering = ['-created_at']
 
     def save(self, *args, **kwargs):
         if not self.slug:
@@ -244,25 +248,45 @@ class Product(models.Model):
     # --- CANLI FİYAT HESAPLAMA MOTORU ---
     # İşçilikli ürün: (Has Altın Kuru * Milyem * Gram + İşçilik) * Çarpan, altın kuru değiştikçe canlı değişir.
     # Sabit fiyatlı ürün (saat vb.): panelden girilen fiyat aynen gösterilir, kurdan etkilenmez.
+    MILYEM_ORANLARI = {24: 1.000, 22: 0.916, 14: 0.585, 8: 0.333}
+
+    def has_kuru_ata(self, has_satis):
+        """
+        Has altın ham satış fiyatını dışarıdan verir. Ürün listesi gibi
+        çok ürünlü sayfalar has kurunu TEK sorguda çekip her ürüne bununla
+        atar; yoksa her ürün için ayrı sorgu atılırdı (N+1).
+        """
+        self._has_satis = has_satis
+
+    def _has_satis_fiyati(self):
+        if not hasattr(self, '_has_satis'):
+            has_altin = FinancialData.objects.filter(code='HAS').only('sell_price').first()
+            self._has_satis = has_altin.sell_price if has_altin else None
+        return self._has_satis
+
+    @classmethod
+    def has_kurunu_toplu_ata(cls, urunler):
+        """Verilen ürünlerin hepsine has kurunu tek sorguyla atar."""
+        has_altin = FinancialData.objects.filter(code='HAS').only('sell_price').first()
+        has_satis = has_altin.sell_price if has_altin else None
+        for urun in urunler:
+            urun.has_kuru_ata(has_satis)
+        return urunler
+
     @property
     def hesapla_fiyat(self):
         if self.product_type == 'sabit':
             return round(self.fixed_price, 2) if self.fixed_price else 0
 
         try:
-            # 1. 'HAS' kodlu altının HAM piyasa fiyatını çekiyoruz
+            # 1. 'HAS' kodlu altının HAM piyasa fiyatı (aynı ürün için bir kez sorgulanır)
             # Ürünlerde kendi çarpanımız olduğu için, altının ham halini kullanıyoruz.
-            has_altin = FinancialData.objects.get(code='HAS')
-            guncel_kur = has_altin.sell_price
+            guncel_kur = self._has_satis_fiyati()
+            if guncel_kur is None:
+                return 0
 
             # 2. Milyem Çarpanı
-            milyem_oranlari = {
-                24: 1.000,
-                22: 0.916,
-                14: 0.585,
-                8: 0.333
-            }
-            milyem_carpani = milyem_oranlari.get(self.purity, 1)
+            milyem_carpani = self.MILYEM_ORANLARI.get(self.purity, 1)
 
             # 3. HAM MALİYET: Kur x Milyem x Gram
             ham_maliyet = (guncel_kur * decimal.Decimal(milyem_carpani) * (self.weight_gram or 0))
@@ -272,8 +296,6 @@ class Product(models.Model):
 
             return round(satis_fiyati, 2)
 
-        except FinancialData.DoesNotExist:
-            return 0
         except Exception:
             return 0
 
@@ -431,6 +453,8 @@ class WhatsAppClick(models.Model):
         ('urun_detay', 'Ürün Detay'),
         ('iletisim', 'İletişim Sayfası'),
         ('genel', 'Site Geneli (Yüzen Buton)'),
+        ('ayirt', 'Ürün Ayırtma Talebi'),
+        ('hurda', 'Hurda Altın / Bozdurma'),
     ]
 
     source = models.CharField(max_length=20, choices=KAYNAK_SECENEKLERI, default='genel', verbose_name="Kaynak")
@@ -543,3 +567,224 @@ class PriceAlert(models.Model):
         satirlar.append("")
         satirlar.append("Turgut Sarraf Kuyumculuk — Gücü Yansıtan Altın, Güveni Veren İsimdir.")
         return "\n".join(satirlar)
+
+# 8. SİTE AYARLARI (panelden değiştirilebilen genel bilgiler - tek kayıt)
+class SiteAyarlari(models.Model):
+    """
+    Kod değiştirmeden panelden düzenlenebilen site bilgileri: çalışma
+    saatleri, tatil/bayram kapanışı, sosyal medya hesapları, Google
+    yorum puanı ve Hakkımızda metni. Tabloda her zaman TEK satır olur
+    (bkz. SiteAyarlari.al()).
+    """
+    VARSAYILAN_SAATLER = "Pazartesi – Cumartesi | 09:00 – 19:00\nPazar | Kapalı"
+
+    calisma_saatleri = models.TextField(
+        default=VARSAYILAN_SAATLER, verbose_name="Çalışma Saatleri",
+        help_text="Her satıra bir gün aralığı yaz, gün ile saati | işaretiyle ayır. "
+                  "Ör: Pazartesi – Cumartesi | 09:00 – 19:00",
+    )
+
+    tatil_aktif = models.BooleanField(default=False, verbose_name="Tatil/Bayram Kapanışı Duyurusu Açık")
+    tatil_mesaji = models.CharField(
+        max_length=200, blank=True, verbose_name="Tatil Duyurusu",
+        help_text="Ör: Kurban Bayramı nedeniyle 6-9 Haziran tarihleri arasında mağazamız kapalıdır.",
+    )
+    tatil_baslangic = models.DateField(null=True, blank=True, verbose_name="Duyuru Başlangıç Tarihi (opsiyonel)")
+    tatil_bitis = models.DateField(null=True, blank=True, verbose_name="Duyuru Bitiş Tarihi (opsiyonel)")
+
+    instagram_url = models.URLField(blank=True, verbose_name="Instagram Adresi")
+    facebook_url = models.URLField(blank=True, verbose_name="Facebook Adresi")
+    tiktok_url = models.URLField(blank=True, verbose_name="TikTok Adresi")
+    youtube_url = models.URLField(blank=True, verbose_name="YouTube Adresi")
+
+    google_yorum_url = models.URLField(
+        blank=True, verbose_name="Google Yorumlar Bağlantısı",
+        help_text="Google Haritalar'da işletmenizi açıp \"Yorumlar\" bölümünün bağlantısını yapıştırın. "
+                  "Ana sayfadaki \"Tüm yorumlar\" düğmesi buraya gider.",
+    )
+    google_puan = models.DecimalField(
+        max_digits=2, decimal_places=1, null=True, blank=True, verbose_name="Google Puanı (ör. 4,9)",
+    )
+    google_yorum_sayisi = models.PositiveIntegerField(null=True, blank=True, verbose_name="Google Yorum Sayısı")
+
+    hakkimizda_metni = models.TextField(
+        blank=True, verbose_name="Hakkımızda Metni",
+        help_text="Boş bırakılırsa Hakkımızda sayfasında hazır bir tanıtım metni gösterilir. "
+                  "Paragrafları boş satırla ayırın.",
+    )
+    kurulus_yili = models.PositiveIntegerField(null=True, blank=True, verbose_name="Kuruluş Yılı (opsiyonel)")
+
+    guncellendi = models.DateTimeField(auto_now=True)
+
+    class Meta:
+        verbose_name = "Site Ayarları"
+        verbose_name_plural = "Site Ayarları"
+
+    def __str__(self):
+        return "Site Ayarları"
+
+    def save(self, *args, **kwargs):
+        self.pk = 1  # her zaman tek kayıt
+        super().save(*args, **kwargs)
+
+    @classmethod
+    def al(cls):
+        nesne, _ = cls.objects.get_or_create(pk=1)
+        return nesne
+
+    @property
+    def saat_satirlari(self):
+        """'Gün | Saat' satırlarını [(gün, saat), ...] listesine çevirir."""
+        satirlar = []
+        for satir in (self.calisma_saatleri or '').splitlines():
+            satir = satir.strip()
+            if not satir:
+                continue
+            gun, _, saat = satir.partition('|')
+            satirlar.append((gun.strip(), saat.strip()))
+        return satirlar
+
+    @property
+    def tatil_goster(self):
+        """Tatil duyurusu şu an sitede görünmeli mi?"""
+        if not self.tatil_aktif or not self.tatil_mesaji:
+            return False
+        from django.utils import timezone
+        bugun = timezone.localdate()
+        if self.tatil_baslangic and bugun < self.tatil_baslangic:
+            return False
+        if self.tatil_bitis and bugun > self.tatil_bitis:
+            return False
+        return True
+
+    @property
+    def sosyal_hesaplar(self):
+        hesaplar = [
+            ('Instagram', self.instagram_url),
+            ('Facebook', self.facebook_url),
+            ('TikTok', self.tiktok_url),
+            ('YouTube', self.youtube_url),
+        ]
+        return [(ad, url) for ad, url in hesaplar if url]
+
+
+# 9. SIKÇA SORULAN SORULAR
+class SSS(models.Model):
+    soru = models.CharField(max_length=250, verbose_name="Soru")
+    cevap = models.TextField(verbose_name="Cevap")
+    sira = models.IntegerField(default=100, verbose_name="Sıra (küçük sayı önce gösterilir)")
+    yayinda = models.BooleanField(default=True, verbose_name="Yayında")
+
+    class Meta:
+        verbose_name = "Sıkça Sorulan Soru"
+        verbose_name_plural = "Sıkça Sorulan Sorular"
+        ordering = ['sira', 'id']
+
+    def __str__(self):
+        return self.soru
+
+
+# 10. MÜŞTERİ YORUMLARI (Google yorumlarından seçilenler, panelden elle girilir)
+class MusteriYorumu(models.Model):
+    ad = models.CharField(max_length=80, verbose_name="Müşteri Adı",
+                          help_text="Google'da göründüğü gibi, ör. \"Ayşe K.\"")
+    puan = models.PositiveSmallIntegerField(default=5, verbose_name="Puan (1-5)")
+    metin = models.TextField(verbose_name="Yorum")
+    tarih = models.DateField(null=True, blank=True, verbose_name="Yorum Tarihi")
+    sira = models.IntegerField(default=100, verbose_name="Sıra (küçük sayı önce gösterilir)")
+    yayinda = models.BooleanField(default=True, verbose_name="Yayında")
+
+    class Meta:
+        verbose_name = "Müşteri Yorumu"
+        verbose_name_plural = "Müşteri Yorumları"
+        ordering = ['sira', '-tarih', '-id']
+
+    def __str__(self):
+        return f"{self.ad} ({self.puan}★)"
+
+    @property
+    def yildizlar(self):
+        puan = max(0, min(5, self.puan or 0))
+        return "★" * puan + "☆" * (5 - puan)
+
+
+# 11. ZİYARETÇİ FİYAT ALARMI
+class FiyatAlarmi(models.Model):
+    """
+    Ziyaretçinin kurduğu alarm: "Gram altın 3.000 TL'nin altına inince
+    bana haber ver". Kur robotu her güncellemede kontrol eder
+    (services.py -> fiyat_alarmlarini_denetle). Koşul gerçekleşince alarm
+    tetiklenir; e-posta ayarlıysa ziyaretçiye e-posta gider, panelde de
+    WhatsApp'tan tek tıkla haber vermek için hazır bağlantı çıkar.
+    Fiyat, sitede gösterilen (çarpanlı) SATIŞ fiyatıdır.
+    """
+    YON_SECENEKLERI = [
+        ('alti', 'Bu fiyatın altına inince'),
+        ('ustu', 'Bu fiyatın üstüne çıkınca'),
+    ]
+
+    code = models.CharField(max_length=10, db_index=True, verbose_name="Kalem Kodu")
+    name = models.CharField(max_length=50, verbose_name="Kalem Adı")
+    hedef_fiyat = models.DecimalField(max_digits=12, decimal_places=2, verbose_name="Hedef Fiyat (TL)")
+    yon = models.CharField(max_length=4, choices=YON_SECENEKLERI, default='alti', verbose_name="Koşul")
+    ad = models.CharField(max_length=80, blank=True, verbose_name="Ad")
+    email = models.EmailField(blank=True, verbose_name="E-posta")
+    telefon = models.CharField(max_length=20, blank=True, verbose_name="Telefon / WhatsApp")
+    kvkk_onayi = models.BooleanField(default=False, verbose_name="KVKK metnini onayladı")
+    created_at = models.DateTimeField(auto_now_add=True, verbose_name="Kurulma Tarihi")
+    tetiklendi_at = models.DateTimeField(null=True, blank=True, db_index=True, verbose_name="Tetiklenme Zamanı")
+    tetiklenen_fiyat = models.DecimalField(max_digits=12, decimal_places=2, null=True, blank=True,
+                                           verbose_name="Tetiklendiği Fiyat")
+    eposta_gonderildi = models.BooleanField(default=False, verbose_name="E-posta Gönderildi")
+    haber_verildi = models.BooleanField(default=False, verbose_name="Müşteriye Haber Verildi")
+
+    class Meta:
+        verbose_name = "Ziyaretçi Fiyat Alarmı"
+        verbose_name_plural = "Ziyaretçi Fiyat Alarmları"
+        ordering = ['-created_at']
+
+    def __str__(self):
+        return f"{self.name} {self.get_yon_display().lower()}: {self.hedef_fiyat} TL"
+
+    def kosul_saglandi_mi(self, fiyat):
+        if fiyat is None or fiyat <= 0:
+            return False
+        if self.yon == 'alti':
+            return fiyat <= self.hedef_fiyat
+        return fiyat >= self.hedef_fiyat
+
+    @property
+    def whatsapp_numarasi(self):
+        """Telefonu wa.me formatına (90XXXXXXXXXX) çevirir, olmuyorsa ''."""
+        rakamlar = ''.join(c for c in (self.telefon or '') if c.isdigit())
+        if rakamlar.startswith('0'):
+            rakamlar = '9' + rakamlar
+        elif len(rakamlar) == 10:
+            rakamlar = '90' + rakamlar
+        return rakamlar if len(rakamlar) == 12 and rakamlar.startswith('90') else ''
+
+    def bildirim_metni(self):
+        def tl(deger):
+            return f"{deger:,.2f}".replace(",", "X").replace(".", ",").replace("X", ".")
+        fiyat = self.tetiklenen_fiyat if self.tetiklenen_fiyat is not None else self.hedef_fiyat
+        yon = "altına indi" if self.yon == 'alti' else "üstüne çıktı"
+        selam = f"Merhaba {self.ad}," if self.ad else "Merhaba,"
+        return (
+            f"{selam} Turgut Sarraf'ta kurduğunuz fiyat alarmı çalıştı: "
+            f"{self.name} {tl(self.hedef_fiyat)} TL'nin {yon}. Güncel fiyat: {tl(fiyat)} TL. "
+            f"Fiyatlar anlık değişir; işlem için mağazamıza bekleriz."
+        )
+
+
+# Yeni yüklenen büyük görselleri otomatik küçült (bkz. gorsel_isleme.py)
+from django.db.models.signals import post_save  # noqa: E402
+from django.dispatch import receiver  # noqa: E402
+
+
+@receiver(post_save, sender=ProductImage)
+@receiver(post_save, sender=News)
+@receiver(post_save, sender=Blog)
+def _gorseli_kucult(sender, instance, **kwargs):
+    from .gorsel_isleme import yukleneni_kucult
+    alan = {ProductImage: 'image', News: 'image', Blog: 'cover_image'}[sender]
+    yukleneni_kucult(getattr(instance, alan))

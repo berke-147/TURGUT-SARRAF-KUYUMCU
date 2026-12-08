@@ -334,3 +334,325 @@ class SayfaTests(TestCase):
         metin = self.client.get("/robots.txt").content.decode()
         self.assertIn("Disallow: /api/", metin)
         self.assertIn("Disallow: /whatsapp/", metin)
+
+
+def _has_ekle(satis="6000", alis="5950"):
+    return FinancialData.objects.create(code="HAS", name="Has Altın", sell_price=D(satis), buy_price=D(alis),
+                                        previous_sell_price=D(satis))
+
+
+class UcuncuAsamaTests(TestCase):
+    """Analiz raporu 3. bölüm (15-26)."""
+
+    def setUp(self):
+        _cache.clear()
+
+    def test_ana_sayfa_h1_ve_yerel_baslik(self):
+        html = self.client.get(reverse("home")).content.decode()
+        self.assertIn("<h1", html)
+        self.assertIn("Bucak Güncel Altın Fiyatları", html)
+        self.assertRegex(html, r"<title>[^<]*Bucak Altın Fiyatları")
+        self.assertIn('name="twitter:image"', html)
+
+    def test_urun_semasi_stok_marka_sku_gram(self):
+        from .models import Product
+        _has_ekle()
+        urun = Product.objects.create(name="Burgu Bilezik", sku="BLZ-7", weight_gram=D("15.5"), purity=22,
+                                      in_stock=False)
+        html = self.client.get(reverse("product_detail", args=[urun.slug])).content.decode()
+        self.assertIn('"sku": "BLZ\\u002D7"', html)
+        self.assertIn('"@type": "Brand"', html)
+        self.assertIn('"value": "15.50", "unitCode": "GRM"', html)
+        self.assertIn("schema.org/OutOfStock", html)
+        self.assertIn("stokta yok", html)
+
+    def test_sitemap_siralama_uyarisi_yok(self):
+        import warnings
+        from django.core.paginator import UnorderedObjectListWarning
+        from .models import Product
+        Product.objects.create(name="Yüzük", weight_gram=D("2"), purity=14)
+        with warnings.catch_warnings():
+            warnings.simplefilter("error", UnorderedObjectListWarning)
+            yanit = self.client.get("/sitemap.xml")
+        self.assertEqual(yanit.status_code, 200)
+        self.assertContains(yanit, "/altin-hesaplama/")
+
+    def test_sosyal_medya_footer_ve_sema(self):
+        from .models import SiteAyarlari
+        ayar = SiteAyarlari.al()
+        ayar.instagram_url = "https://www.instagram.com/turgutsarraf"
+        ayar.save()
+        html = self.client.get(reverse("home")).content.decode()
+        self.assertIn('href="https://www.instagram.com/turgutsarraf"', html)
+        self.assertIn('"sameAs": ["https://www.instagram.com/turgutsarraf"]', html)
+
+    def test_urun_listesinde_has_kuru_tek_sorgu(self):
+        from .models import Product
+        _has_ekle()
+        for i in range(5):
+            Product.objects.create(name=f"Kolye {i}", weight_gram=D("3"), purity=14)
+        self.client.get(reverse("product_list"))  # site ayarları kaydı oluşsun
+        with self.assertNumQueries(5):
+            # ürünler + görseller + has kuru (tek sefer) + kategoriler + site ayarları
+            yanit = self.client.get(reverse("product_list"))
+        self.assertEqual(len(yanit.context["urunler"]), 5)
+
+    def test_urun_hesabi_degismedi(self):
+        from .models import Product
+        _has_ekle(satis="6075.25")
+        urun = Product.objects.create(name="Bilezik", weight_gram=D("20"), purity=22, labor_cost=D("1500"))
+        self.assertEqual(urun.hesapla_fiyat, D("112798.58"))
+        urun_yok = Product.objects.create(name="Kur yok", weight_gram=D("1"), purity=22)
+        FinancialData.objects.all().delete()
+        self.assertEqual(Product.objects.get(pk=urun_yok.pk).hesapla_fiyat, 0)
+
+    def test_erisilebilirlik_icerige_atla_ve_harita_basligi(self):
+        html = self.client.get(reverse("contact")).content.decode()
+        self.assertIn('href="#icerik"', html)
+        self.assertIn('<main id="icerik"', html)
+        self.assertIn('title="Turgut Sarraf mağaza konumu', html)
+
+    def test_renk_olcu_dugme_ve_whatsapp_mesajina_eklenir(self):
+        from urllib.parse import unquote
+        from .models import Product, ProductColorOption, ProductSizeOption
+        _has_ekle()
+        urun = Product.objects.create(name="Tektaş Yüzük", sku="YZK-1", weight_gram=D("3"), purity=14)
+        ProductColorOption.objects.create(product=urun, renk="beyaz")
+        ProductSizeOption.objects.create(product=urun, olcu="14")
+        html = self.client.get(reverse("product_detail", args=[urun.slug])).content.decode()
+        self.assertIn('<button type="button" class="variation-pill" aria-pressed="false" data-deger="Beyaz Altın"', html)
+        self.assertIn("kaynak=ayirt", html)
+
+        yanit = self.client.get(reverse("whatsapp_redirect"),
+                                {"kaynak": "urun_detay", "urun": urun.pk, "renk": "Beyaz Altın", "olcu": "14"})
+        mesaj = unquote(yanit["Location"])
+        self.assertIn("Tektaş Yüzük (Stok kodu: YZK-1, Renk: Beyaz Altın, Ölçü: 14)", mesaj)
+
+        yanit = self.client.get(reverse("whatsapp_redirect"), {"kaynak": "ayirt", "urun": urun.pk, "olcu": "14"})
+        self.assertIn("ayırtmak istiyorum", unquote(yanit["Location"]))
+        from .models import WhatsAppClick
+        self.assertEqual(WhatsAppClick.objects.filter(source="ayirt").count(), 1)
+
+    def test_calisma_saatleri_ve_tatil_paneldan(self):
+        from .models import SiteAyarlari
+        ayar = SiteAyarlari.al()
+        ayar.calisma_saatleri = "Hafta içi | 10:00 – 20:00\nPazar | Kapalı"
+        ayar.tatil_aktif = True
+        ayar.tatil_mesaji = "Bayram nedeniyle kapalıyız"
+        ayar.save()
+        html = self.client.get(reverse("contact")).content.decode()
+        self.assertIn("<td>Hafta içi</td><td>10:00 – 20:00</td>", html)
+        self.assertIn("tatil-seridi", html)
+        # Bitiş tarihi geçmişse duyuru kalkar
+        ayar.tatil_bitis = timezone.localdate() - datetime.timedelta(days=1)
+        ayar.save()
+        self.assertNotIn("tatil-seridi", self.client.get(reverse("home")).content.decode())
+
+    def test_hakkimizda_ve_footer_linkleri(self):
+        yanit = self.client.get(reverse("hakkimizda"))
+        self.assertEqual(yanit.status_code, 200)
+        html = yanit.content.decode()
+        for ad in ("hakkimizda", "sss", "hurda_altin", "altin_hesaplama", "fiyat_alarmi", "blog_list", "news_list"):
+            self.assertIn(f'href="{reverse(ad)}"', html)
+
+    def test_hsts_varsayilan_alt_alan_ve_preload_kapali(self):
+        import importlib
+        from core import settings as ayarlar
+        with mock.patch.dict("os.environ", {"DEBUG": "False", "SECRET_KEY": "x"}):
+            yeni = importlib.reload(ayarlar)
+            self.assertEqual(yeni.SECURE_HSTS_SECONDS, 31536000)
+            self.assertFalse(yeni.SECURE_HSTS_INCLUDE_SUBDOMAINS)
+            self.assertFalse(yeni.SECURE_HSTS_PRELOAD)
+        importlib.reload(ayarlar)
+
+    def test_site_ayarlari_tablosu_yoksa_site_cokmez(self):
+        from django.db import DatabaseError
+        from .models import SiteAyarlari
+        with mock.patch.object(SiteAyarlari, "al", side_effect=DatabaseError("no such table")):
+            self.assertEqual(self.client.get(reverse("contact")).status_code, 200)
+
+
+class GorselTests(TestCase):
+    def setUp(self):
+        import tempfile
+        self.gecici = tempfile.mkdtemp()
+        self.ayar = override_settings(MEDIA_ROOT=self.gecici)
+        self.ayar.enable()
+
+    def tearDown(self):
+        import shutil
+        self.ayar.disable()
+        shutil.rmtree(self.gecici, ignore_errors=True)
+
+    def _resim(self, genislik, yukseklik):
+        import io
+        from PIL import Image
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        tampon = io.BytesIO()
+        Image.new("RGB", (genislik, yukseklik), (200, 160, 60)).save(tampon, "JPEG")
+        return SimpleUploadedFile("buyuk.jpg", tampon.getvalue(), content_type="image/jpeg")
+
+    def test_buyuk_yukleme_kucultulur_ve_kartta_kucuk_lazy_gorsel(self):
+        from PIL import Image
+        from .models import Product, ProductImage
+        _has_ekle()
+        urun = Product.objects.create(name="Kolye", weight_gram=D("3"), purity=14)
+        gorsel = ProductImage.objects.create(product=urun, image=self._resim(4000, 3000))
+        with Image.open(gorsel.image.path) as img:
+            self.assertEqual(max(img.size), 1600)
+
+        html = self.client.get(reverse("product_list")).content.decode()
+        self.assertIn("/media/kucuk/600/products/", html)
+        self.assertIn('width="600" height="450" loading="lazy"', html)
+
+        detay = self.client.get(reverse("product_detail", args=[urun.slug])).content.decode()
+        self.assertIn('id="gallery-main-img"', detay)
+        self.assertIn('fetchpriority="high"', detay)
+
+    def test_bozuk_gorsel_sayfayi_bozmaz(self):
+        from django.core.files.uploadedfile import SimpleUploadedFile
+        from .models import Product, ProductImage
+        _has_ekle()
+        urun = Product.objects.create(name="Küpe", weight_gram=D("1"), purity=14)
+        ProductImage.objects.create(product=urun, image=SimpleUploadedFile("bozuk.jpg", b"resim degil"))
+        self.assertEqual(self.client.get(reverse("product_list")).status_code, 200)
+
+
+class YeniOzellikTests(TestCase):
+    def setUp(self):
+        _cache.clear()
+
+    def tearDown(self):
+        _cache.clear()
+
+    def test_yeni_sayfalar_acilir(self):
+        _has_ekle()
+        FinancialData.objects.create(code="CEYREK", name="Çeyrek Altın", sell_price=D("9960"), buy_price=D("9870"))
+        for ad in ("altin_hesaplama", "hurda_altin", "sss", "fiyat_alarmi", "hakkimizda"):
+            with self.subTest(ad=ad):
+                self.assertEqual(self.client.get(reverse(ad)).status_code, 200)
+
+    def test_hesaplama_sayfasi_fiyatlari_gomer(self):
+        _has_ekle(satis="6000", alis="5950")
+        FinancialData.objects.create(code="CEYREK", name="Çeyrek Altın", sell_price=D("9960"), buy_price=D("9870"))
+        html = self.client.get(reverse("altin_hesaplama")).content.decode()
+        self.assertIn('"CEYREK": {"buy": "9870', html)
+        self.assertIn('"HAS": {"buy": "5950', html)
+        self.assertIn('value="GR:0.916"', html)
+
+    def test_hurda_sayfasi_ayar_tablosu(self):
+        _has_ekle(satis="6000", alis="6000")
+        html = self.client.get(reverse("hurda_altin")).content.decode()
+        self.assertIn("5.496,00", html)  # 22 ayar: 6000 x 0,916
+        self.assertIn("kaynak=hurda", html)
+
+    def test_sss_sayfasi_ve_sema(self):
+        from .models import SSS
+        self.assertTrue(SSS.objects.exists())  # başlangıç soruları migrasyonla gelir
+        html = self.client.get(reverse("sss")).content.decode()
+        self.assertIn('"@type": "FAQPage"', html)
+        self.assertIn("22 ayar ile 24 ayar", html)
+
+    def test_google_yorumlari_ana_sayfada(self):
+        from .models import MusteriYorumu, SiteAyarlari
+        ayar = SiteAyarlari.al()
+        ayar.google_puan = D("4.9")
+        ayar.google_yorum_sayisi = 120
+        ayar.google_yorum_url = "https://maps.google.com/?cid=1"
+        ayar.save()
+        MusteriYorumu.objects.create(ad="Ayşe K.", puan=5, metin="Çok güvenilir bir esnaf.")
+        MusteriYorumu.objects.create(ad="Gizli", puan=5, metin="yayında değil", yayinda=False)
+        html = self.client.get(reverse("home")).content.decode()
+        self.assertIn("Çok güvenilir bir esnaf.", html)
+        self.assertNotIn("yayında değil", html)
+        self.assertIn("120 yorumla", html)
+        self.assertIn("https://maps.google.com/?cid=1", html)
+
+    def _alarm_verisi(self, **ek):
+        from django.core import signing
+        with mock.patch("django.core.signing.time.time", return_value=timezone.now().timestamp() - 10):
+            imza = signing.TimestampSigner(salt="fiyat-alarmi").sign("form")
+        veri = {"code": "HAS", "yon": "alti", "hedef_fiyat": "5800", "ad": "Mehmet", "email": "",
+                "telefon": "0555 111 22 33", "kvkk_onayi": "on", "form_zamani": imza, "website": ""}
+        veri.update(ek)
+        return veri
+
+    def test_alarm_kurulur_ve_iletisim_bilgisi_zorunlu(self):
+        from .models import FiyatAlarmi
+        _has_ekle()
+        yanit = self.client.post(reverse("fiyat_alarmi"), self._alarm_verisi(telefon="", email=""))
+        self.assertContains(yanit, "e-posta veya telefon")
+        yanit = self.client.post(reverse("fiyat_alarmi"), self._alarm_verisi())
+        self.assertEqual(yanit.status_code, 302)
+        alarm = FiyatAlarmi.objects.get()
+        self.assertEqual(alarm.name, "Has Altın")
+        self.assertEqual(alarm.whatsapp_numarasi, "905551112233")
+
+    def test_alarm_kvkk_ve_bot_korumasi(self):
+        from .models import FiyatAlarmi
+        _has_ekle()
+        self.client.post(reverse("fiyat_alarmi"), self._alarm_verisi(kvkk_onayi=""))
+        self.client.post(reverse("fiyat_alarmi"), self._alarm_verisi(website="spam"))
+        self.assertEqual(FiyatAlarmi.objects.count(), 0)
+
+    @override_settings(EMAIL_HOST="smtp.example.com", EMAIL_BACKEND="django.core.mail.backends.locmem.EmailBackend")
+    def test_fiyat_hedefe_gelince_alarm_tetiklenir(self):
+        from django.core import mail
+        from .models import FiyatAlarmi
+        _has_ekle(satis="6000")
+        dusus = FiyatAlarmi.objects.create(code="HAS", name="Has Altın", hedef_fiyat=D("5900"), yon="alti",
+                                           email="musteri@example.com")
+        yukselis = FiyatAlarmi.objects.create(code="HAS", name="Has Altın", hedef_fiyat=D("6500"), yon="ustu",
+                                              telefon="05551112233")
+        services.upsert("HAS", "Has Altın", D("5950"), log=lambda *_: None)
+        dusus.refresh_from_db()
+        self.assertIsNone(dusus.tetiklendi_at)
+
+        services.upsert("HAS", "Has Altın", D("5890"), log=lambda *_: None)
+        dusus.refresh_from_db()
+        yukselis.refresh_from_db()
+        self.assertIsNotNone(dusus.tetiklendi_at)
+        self.assertEqual(dusus.tetiklenen_fiyat, D("5890.00"))
+        self.assertTrue(dusus.eposta_gonderildi)
+        self.assertEqual(len(mail.outbox), 1)
+        self.assertIn("5.900,00 TL'nin altına indi", mail.outbox[0].body)
+        self.assertIsNone(yukselis.tetiklendi_at)
+
+        # Tetiklenen alarm bir daha e-posta atmaz
+        services.upsert("HAS", "Has Altın", D("5800"), log=lambda *_: None)
+        self.assertEqual(len(mail.outbox), 1)
+
+    def test_panel_sayfalari(self):
+        from django.contrib.auth.models import User
+        from .models import FiyatAlarmi, SiteAyarlari
+        User.objects.create_user("patron", password="DogruSifre.123", is_staff=True)
+        self.client.login(username="patron", password="DogruSifre.123")
+        FiyatAlarmi.objects.create(code="HAS", name="Has Altın", hedef_fiyat=D("5900"), telefon="05551112233",
+                                   tetiklendi_at=timezone.now(), tetiklenen_fiyat=D("5890"))
+        for ad in ("panel_dashboard", "panel_site_ayarlari", "panel_sss_list", "panel_sss_create",
+                   "panel_yorum_list", "panel_yorum_create", "panel_ziyaretci_alarm_list", "panel_product_list"):
+            with self.subTest(ad=ad):
+                self.assertEqual(self.client.get(reverse(ad)).status_code, 200)
+        self.assertContains(self.client.get(reverse("panel_ziyaretci_alarm_list")), "https://wa.me/905551112233")
+
+        yanit = self.client.post(reverse("panel_site_ayarlari"), {
+            "calisma_saatleri": "Her gün | 09:00 – 21:00", "instagram_url": "https://instagram.com/ts",
+            "tatil_mesaji": "", "facebook_url": "", "tiktok_url": "", "youtube_url": "", "google_yorum_url": "",
+            "hakkimizda_metni": "Biz bir aile işletmesiyiz.",
+        })
+        self.assertRedirects(yanit, reverse("panel_site_ayarlari"))
+        self.assertEqual(SiteAyarlari.al().instagram_url, "https://instagram.com/ts")
+        self.assertContains(self.client.get(reverse("hakkimizda")), "Biz bir aile işletmesiyiz.")
+
+        yanit = self.client.post(reverse("panel_yorum_create"), {"ad": "Ali", "puan": "6", "metin": "x", "sira": "1"})
+        self.assertContains(yanit, "1 ile 5 arasında")
+
+    def test_eski_alarmlar_temizlenir(self):
+        from .models import FiyatAlarmi, RateSnapshot
+        eski = FiyatAlarmi.objects.create(code="HAS", name="Has", hedef_fiyat=D("1"), email="a@example.com")
+        FiyatAlarmi.objects.filter(pk=eski.pk).update(created_at=timezone.now() - datetime.timedelta(days=200))
+        yeni = FiyatAlarmi.objects.create(code="HAS", name="Has", hedef_fiyat=D("1"), email="b@example.com")
+        RateSnapshot.objects.all().delete()
+        services._gecmisi_kaydet("HAS", D("1"), D("1"))
+        self.assertFalse(FiyatAlarmi.objects.filter(pk=eski.pk).exists())
+        self.assertTrue(FiyatAlarmi.objects.filter(pk=yeni.pk).exists())

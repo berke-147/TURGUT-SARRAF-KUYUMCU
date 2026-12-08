@@ -15,6 +15,7 @@
 
             <div class="detail-top">
                 <a href="{% url 'market' %}" class="detail-back">&larr; Piyasa Durumu</a>
+                <a href="{% url 'fiyat_alarmi' %}?kalem={{ kalem.code }}" class="detail-back">Fiyat alarmı kur &rarr;</a>
                 <div class="board-meta" style="margin:0;">
                     Son Güncelleme: <span id="detail-updated">--:--:--</span>
                 </div>

@@ -59,9 +59,11 @@
                         <div class="contact-info-row">
                             <div>
                                 <strong>Çalışma Saatleri</strong>
+                                {% if site_ayarlari.tatil_goster %}<p class="tatil-notu">{{ site_ayarlari.tatil_mesaji }}</p>{% endif %}
                                 <table class="hours-table">
-                                    <tr><td>Pazartesi – Cumartesi</td><td>09:00 – 19:00</td></tr>
-                                    <tr><td>Pazar</td><td>Kapalı</td></tr>
+                                    {% for gun, saat in site_ayarlari.saat_satirlari %}
+                                    <tr><td>{{ gun }}</td><td>{{ saat }}</td></tr>
+                                    {% endfor %}
                                 </table>
                             </div>
                         </div>
@@ -70,6 +72,7 @@
                     {% if business_latitude and business_longitude %}
                     <iframe
                         class="contact-map-frame"
+                        title="Turgut Sarraf mağaza konumu (Google Haritalar)"
                         style="margin-top: 20px;"
                         loading="lazy"
                         allowfullscreen

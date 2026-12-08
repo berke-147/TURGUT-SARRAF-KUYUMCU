@@ -133,6 +133,11 @@
                         <label>{{ form.is_active }} {{ form.is_active.label }}</label>
                     </div>
 
+                    <div class="panel-field">
+                        <label>{{ form.in_stock }} {{ form.in_stock.label }}</label>
+                        <p class="empty-note">İşareti kaldırırsan ürün sitede kalır ama "stokta yok, sipariş üzerine" yazar; Google'a da stokta yok bildirilir.</p>
+                    </div>
+
                     <div class="panel-actions">
                         <button type="submit" class="btn">Kaydet</button>
                         <a href="{% url 'panel_product_list' %}" class="btn btn-secondary">Vazgeç</a>
